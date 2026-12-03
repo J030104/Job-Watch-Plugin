@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+- Add an actual connected ChatGPT Space route with private placement checks, nine native work Pages, canonical editable tracking inputs, source-backed job detail Pages and a private classification visualization.
+- Align new Notion builds with the concise Chinese dashboard contract: normal width, section headings, list queues, grouped details, compact tracking and typed preferences.
+- Provide native relation/formula counts when a new Notion chart is unavailable; never upgrade or destroy older charts.
+- Add optional evidence-backed numeric fields with managed-baseline protection, preserve zero experience limits, and report all primary classification totals.
+- Add generic acceptance requirements and synthetic contract tests; installation and code checks do not establish live E2E success.
+
+
 ## 0.2.1
 
 - Distribute the generalized native-dashboard workflow as a standalone Codex plugin and a one-plugin GitHub marketplace.

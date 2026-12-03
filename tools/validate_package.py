@@ -27,7 +27,7 @@ def check():
     overlay = json.loads((PLUGIN / ".codex-plugin/plugin.json").read_text())
     assert root["$schema"] == "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
     assert root["name"] == overlay["name"] == "job-watch"
-    assert root["version"] == overlay["version"] == "0.2.1"
+    assert root["version"] == overlay["version"] == "0.3.0"
     assert root["repository"] == overlay["repository"] == "https://github.com/J030104/Job-Watch-Plugin"
     meta = root["extensions"]["com.openai"]
     assert meta["interface"] == overlay["interface"]
@@ -75,8 +75,11 @@ def check():
         if uuid.search(text) and relative.parts[0] != "tests":
             problems.append(str(relative) + ": UUID outside fictional tests")
         for url in re.findall(r'https?://[^\s<>"\)]+', text):
-            host = (urlsplit(url).hostname or "").lower()
-            if host.endswith(".notion.site"):
+            try:
+                host = (urlsplit(url).hostname or "").lower()
+            except ValueError:
+                host = ""  # Source code can contain URL regex character classes.
+            if host.endswith(".notion.site") or ".notion.site" in url:
                 problems.append(str(relative) + ": Notion page URL")
         if relative.parts[0] == "plugins" and any(prefix in text for prefix in ["/workspace/", "/Users/", "/home/"]):
             problems.append(str(relative) + ": machine-specific path")
@@ -94,7 +97,7 @@ def check():
     print(json.dumps({"status": "passed", "audited_text_files": count,
                       "plugin": root["name"], "version": root["version"],
                       "marketplace": marketplace["name"],
-                      "scope": "source/structure audit; no live Notion workflow claimed"}, indent=2))
+                      "scope": "source/structure audit; no live destination workflow claimed"}, indent=2))
 
 
 if __name__ == "__main__":

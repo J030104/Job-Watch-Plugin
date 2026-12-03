@@ -1,0 +1,54 @@
+{
+  "home": "Job Watch",
+  "children": [
+    "最新找到",
+    "最近下架",
+    "偏好設定",
+    "符合條件",
+    "待核對",
+    "不符合",
+    "全部職缺",
+    "我的追蹤",
+    "執行紀錄"
+  ],
+  "home_order": [
+    "職缺總覽",
+    "最新找到",
+    "最近下架",
+    "偏好設定",
+    "職缺清單"
+  ],
+  "navigation": [
+    "符合條件",
+    "待核對",
+    "不符合",
+    "全部職缺",
+    "執行紀錄"
+  ],
+  "tracking_columns": [
+    "國家",
+    "職位",
+    "追蹤狀態",
+    "已自行核對",
+    "符合我的條件",
+    "個人筆記"
+  ],
+  "tracking_statuses": [
+    "未檢視",
+    "優先評估",
+    "待比較",
+    "已收藏",
+    "已投遞",
+    "面試中",
+    "已封存"
+  ],
+  "manual_values": [
+    "是",
+    "否"
+  ],
+  "capabilities": {
+    "automatic_formula": false,
+    "database_views": false,
+    "schedule_active": false
+  }
+}

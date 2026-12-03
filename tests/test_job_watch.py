@@ -94,103 +94,15 @@ class MergeTest(unittest.TestCase):
                 merge.plan([], dict(OBS, vacancy=vacancy, assessment="符合條件"))
 
 
-class DashboardTest(unittest.TestCase):
-    def test_fresh_build_and_partial_resume_use_real_placements(self):
-        setup_spec = importlib.util.spec_from_file_location("setup_calls", SKILL / "scripts" / "setup_calls.py")
-        setup = importlib.util.module_from_spec(setup_spec)
-        setup_spec.loader.exec_module(setup)
-        with self.assertRaises(ValueError):
-            setup.build_calls({})
-        state = {"fresh_build": True}
-        self.assertEqual(setup.build_calls(state)[0]["arguments"]["creation_mode"], "draft")
-        state.update(home="home-id", pages={"符合條件": "yes-page"}, databases={"jobs": {"id": "jobs-db"}})
-        operations = setup.build_calls(state)
-        self.assertEqual([op["tool"] for op in operations],
-                         ["notion_create_pages", "fetch", "notion_create_database", "notion_create_database"])
-        self.assertEqual(len(operations[0]["arguments"]["pages"]), 2)
-        state["pages"].update({"不符合": "no-page", "待核對": "pending-page"})
-        state["databases"] = {key: {"id": key + "-db", "source": key + "-source",
-                                    "default_view": key + "-view"} for key in ("jobs", "runs", "preferences")}
-        operations = setup.build_calls(state)
-        self.assertEqual(len(operations), 13)
-        self.assertEqual(operations[0]["arguments"]["parent_page_id"], "home-id")
-        self.assertEqual(operations[0]["arguments"]["data_source_id"], "jobs-source")
-        self.assertEqual(operations[3]["arguments"]["parent_page_id"], "yes-page")
-        self.assertEqual(operations[6]["tool"], "notion_update_view")
-        self.assertEqual(operations[6]["arguments"]["view_id"], "jobs-view")
-        self.assertEqual(operations[-1]["arguments"]["page_layout"], BLUEPRINT["rowLayout"])
-        state["views"] = {view["place"] + "/" + view["name"]: "saved" for view in BLUEPRINT["views"]}
-        state.update(layout_saved=True, preferences_inline=True, preference_row="my-settings")
-        self.assertEqual(setup.build_calls(state), [])
-        state["tracking_board"] = True
-        board, = setup.build_calls(state)
-        self.assertEqual(board["tool"], "notion_create_view")
-        self.assertEqual(board["arguments"]["database_id"], "jobs-db")
-        self.assertIn('"職缺連結"', board["arguments"]["configure"])
-        state["preference_row"] = None
-        state["preference_row_missing_confirmed"] = True
-        state["preference_fields"] = {"目標職務": "SWE", "文字偏好": "想做後端。"}
-        create = setup.build_calls(state)[1]
-        self.assertEqual(create["arguments"]["parent"], {"data_source_id": "preferences-source"})
-        self.assertEqual(len(create["arguments"]["pages"]), 1)
-        self.assertEqual(create["arguments"]["pages"][0]["properties"]["文字偏好"], "想做後端。")
-        del state["views"]["home/最近下架"]
-        state["recent_closed_since"] = "one_month_ago"
-        recent = setup.build_calls(state)[0]
-        self.assertIn('"one_month_ago"', recent["arguments"]["configure"])
-
-    def test_classification_truth_table_from_blueprint(self):
-        ddl = BLUEPRINT["jobs"]["schema"]
-        expression = re.search(r"FORMULA\('(.+?)'\)", ddl).group(1)
-        connection = sqlite3.connect(":memory:")
-        self.addCleanup(connection.close)
-        connection.create_function("if", 3, lambda test, yes, no: yes if test else no)
-        connection.create_function("empty", 1, lambda value: not value)
-        for ai in merge.ASSESSMENTS:
-            for reviewed in [False, True]:
-                for positive in [False, True]:
-                    values = {"條件評估": ai, "已自行核對": reviewed, "符合我的條件": positive}
-                    for vacancy in ("開放", "已關閉", "待查證", ""):
-                        values["職缺狀態"] = vacancy
-                        connection.create_function("prop", 1, values.__getitem__)
-                        for url in ("", OBS["url"]):
-                            values["職缺連結"] = url
-                            actual = connection.execute("SELECT " + expression).fetchone()[0]
-                            fit = ("符合條件" if positive else "不符合") if reviewed else ai
-                            expected = "不符合" if vacancy == "已關閉" else (fit if vacancy == "開放" and url else "待核對")
-                            self.assertEqual(actual, expected)
-
-    def test_queues_chart_and_latest_share_the_correct_live_source(self):
-        views = BLUEPRINT["views"]
-        queues = BLUEPRINT["children"][:3]
-        self.assertEqual(set(queues), merge.ASSESSMENTS)
-        self.assertEqual(BLUEPRINT["children"][3:], ["全部職缺", "執行紀錄"])
-        self.assertEqual([view["name"] for view in views if view["place"] == "home"],
-                         ["職缺分類", "最新發現", "最近下架"])
-        for view in views[:6]:
-            self.assertEqual(view["source"], "jobs")
-            self.assertIn('FILTER "納入名單" = TRUE', view["configure"])
-        self.assertIn('GROUP BY "目前分類"', views[0]["configure"])
-        self.assertIn("CHART donut", views[0]["configure"])
-        self.assertIn('SORT BY "首次發現" DESC', views[1]["configure"])
-        for queue in queues:
-            view, = [v for v in views if v["place"] == queue]
-            self.assertIn('FILTER "目前分類" = "' + queue + '"', view["configure"])
-        for view in (v for v in views if v["source"] == "jobs" and v["type"] == "table"):
-            self.assertIn('SHOW "國別", "職缺"', view["configure"])
-            self.assertNotIn("去重鍵", view["configure"])
-        all_view, = [v for v in views if v["place"] == "jobs"]
-        self.assertNotIn("FILTER", all_view["configure"])
-        properties = BLUEPRINT["rowLayout"]["main"][1]["properties"]
-        self.assertIn({"property": "去重鍵", "visibility": "hide"}, properties)
 
 
 class WorkflowContractTest(unittest.TestCase):
     def test_all_listings_board_and_detail_expose_job_url(self):
-        for view in BLUEPRINT["views"] + [BLUEPRINT["optionalTrackingBoard"]]:
+        for view in BLUEPRINT["views"]:
             if view["source"] == "jobs" and view["type"] != "chart":
-                self.assertIn('SHOW "國別", "職缺", "職缺連結"', view["configure"])
-        self.assertIn("職缺連結", BLUEPRINT["rowLayout"]["main"][0]["pinnedProperties"])
+                self.assertIn('SHOW "國家", "職位", "公司", "來源連結"', view["configure"])
+        sections = BLUEPRINT["rowLayout"]["main"][1]["sections"]
+        self.assertIn("來源連結", [p["property"] for s in sections for p in s["properties"]])
         direct = merge.plan([], OBS, schema=EXISTING_SCHEMA)["properties"]
         self.assertNotIn("職缺連結", direct)
         self.assertEqual(direct["來源連結"], OBS["link_evidence"]["final_url"])
@@ -292,8 +204,8 @@ class WorkflowContractTest(unittest.TestCase):
                                      "pages": {"待核對": identity.replace("-", "")}})
 
     def test_two_input_modes_share_one_record_and_preserve_conflicts(self):
-        views = [v for v in BLUEPRINT["views"] if v["source"] == "preferences"]
-        self.assertEqual([(v["place"], v["type"]) for v in views], [("preferences", "table")] * 2)
+        views = [v for v in BLUEPRINT["views"] if v["source"] == "preferences" and v.get("panel") == "偏好設定"]
+        self.assertEqual([(v["place"], v["type"]) for v in views], [("home", "table")] * 3)
         self.assertIn("目標職務", views[0]["configure"])
         self.assertIn("文字偏好", views[1]["configure"])
         self.assertIn('"文字偏好" RICH_TEXT', BLUEPRINT["preferences"]["schema"])
@@ -340,7 +252,7 @@ class WorkflowContractTest(unittest.TestCase):
 
     def test_recent_closures_use_observed_date_and_keep_history(self):
         view, = [v for v in BLUEPRINT["views"] if v["name"] == "最近下架"]
-        for clause in ['FILTER "職缺狀態" = "已關閉"', 'FILTER "下架確認" >= "one_week_ago"',
+        for clause in ['FILTER "核實狀態" = "已下架"', 'FILTER "下架確認" >= "{closed_since}"',
                        'SORT BY "下架確認" DESC']:
             self.assertIn(clause, view["configure"])
         obs = dict(OBS, vacancy="已關閉", assessment="不符合", closure_evidence="Posting states position filled")

@@ -1,0 +1,244 @@
+import copy
+import json
+import re
+import sqlite3
+import sys
+import unittest
+from pathlib import Path
+SKILL=Path(__file__).resolve().parents[1]/"plugins/job-watch/skills/job-watch"
+sys.path.insert(0,str(SKILL/"scripts"))
+import setup_calls as setup
+import preferences
+import metrics
+import space_calls
+import space_render
+import space_state
+B=setup.BLUEPRINT
+
+def simulate(chart_mode=None):
+    state={"fresh_build":True,"private_verified":True}
+    if chart_mode:state["chart_mode"]=chart_mode
+    calls=[]
+    for index in range(100):
+        pending=setup.build_calls(state)
+        if not pending:return state,calls
+        op,=pending; calls.append(op); a=op["arguments"]; tool=op["tool"]
+        if tool=="notion_create_pages" and not state.get("home"):
+            state["home"]="home-fixture"
+        elif tool=="notion_create_pages" and a.get("parent",{}).get("page_id"):
+            for p in a["pages"]:state.setdefault("pages",{})[p["properties"]["title"]]="page-"+p["properties"]["title"]
+        elif tool=="notion_create_database":
+            key=next(k for k in ("jobs","runs","preferences","overview") if B[k]["title"]==a["title"])
+            state.setdefault("databases",{})[key]={"id":key+"-db","source":key+"-source","default_view":key+"-default"}
+        elif tool=="query_data_sources":
+            key="overview" if a["data"]["data_source_url"]=="overview-source" else "preference"
+            state[key+"_row_missing_confirmed"]=True
+        elif tool=="notion_create_pages":
+            key="overview" if a["parent"]["data_source_id"]=="overview-source" else "preference"
+            state[key+"_row"]=key+"-row"
+        elif tool=="notion_update_data_source":
+            if "page_layout" in a:state["layout_saved"]=True
+            else:
+                key="jobs" if a["data_source_id"]=="jobs-source" else "runs"
+                state.setdefault("relations_saved",{})[key]=True
+        elif tool in ("notion_create_view","notion_update_view"):
+            v=next(v for v in setup.views_for(state) if not state.get("views",{}).get(v["key"]))
+            state.setdefault("views",{})[v["key"]]="view-"+str(index)
+            if v["place"] not in state["databases"]:
+                panel=v.get("panel"); block=state.get("panels",{}).get(panel) if panel else None
+                block=block or "block-"+str(index)
+                state.setdefault("view_blocks",{})[v["key"]]=block
+                if panel:state.setdefault("panels",{})[panel]=block
+        else:raise AssertionError(op)
+    raise AssertionError("Setup failed to converge")
+
+class NativeContractTest(unittest.TestCase):
+    def test_setup_resume_parentage_and_idempotency(self):
+        state,calls=simulate()
+        self.assertFalse(calls[0]["arguments"]["pages"][0]["full_width"])
+        pages=next(c for c in calls if c["tool"]=="notion_create_pages" and c["arguments"].get("parent",{}).get("page_id"))
+        self.assertEqual([p["properties"]["title"] for p in pages["arguments"]["pages"]],B["children"])
+        for c in calls:
+            if c["tool"]=="notion_create_database":
+                self.assertEqual(c["arguments"]["parent"]["page_id"],
+                                 "page-執行紀錄" if c["arguments"]["title"]==B["runs"]["title"] else "page-全部職缺")
+        self.assertEqual(setup.build_calls(state),[])
+        self.assertEqual(state["view_blocks"]["home/表格設定"],state["view_blocks"]["home/文字描述"])
+        self.assertEqual(state["view_blocks"]["home/表格設定"],state["view_blocks"]["home/市場與門檻"])
+        self.assertNotEqual(state["view_blocks"]["全部職缺/全部職缺"],state["view_blocks"]["全部職缺/我的追蹤"])
+        with self.assertRaises(ValueError):setup.build_calls({"fresh_build":True,"home":"h"})
+    def test_fallback_counts_are_native_relational_formulas(self):
+        state,calls=simulate("unavailable")
+        self.assertFalse(any(c["arguments"].get("type")=="chart" for c in calls))
+        overview=next(c["arguments"] for c in calls if c["tool"]=="notion_create_database" and c["arguments"]["title"]==B["overview"]["title"])
+        self.assertIn("RELATION('jobs-source', DUAL '總覽統計')",overview["schema"])
+        for category in space_render.CATEGORIES:self.assertIn('"'+category+'" FORMULA',overview["schema"])
+        self.assertIn('current.prop("納入名單")',overview["schema"])
+        self.assertIn('current.prop("市場類別") == "主要"',overview["schema"])
+        self.assertEqual(setup.build_calls(state),[])
+    def test_exact_tag_assembly_and_unknown_edits_are_preserved(self):
+        state,_=simulate()
+        state["pages"]={n:format(i+100,"032x") for i,n in enumerate(B["children"])}
+        state["view_blocks"]={k:format(i+200,"032x") for i,k in enumerate(state["view_blocks"])}
+        def tag(kind,key,title=""):return '<'+kind+' url="https://example.test/'+key+'">'+title+'</'+kind+'>'
+        tags=[tag("page",state["pages"][n],n) for n in B["children"]]
+        tags += [tag("database",state["view_blocks"][k]) for k in ["home/職缺總覽","home/最新找到","home/最近下架","home/表格設定"]]
+        state.update(page="home",body="\n\n".join(reversed(tags)))
+        result=setup.arrange(state)
+        self.assertFalse(result["arguments"]["allow_deleting_content"])
+        text=result["arguments"]["content"]
+        headings=["## 最新找到","## 最近下架","## 偏好設定","## 職缺清單"]
+        self.assertEqual([text.index(h) for h in headings],sorted(text.index(h) for h in headings))
+        self.assertCountEqual([m[0] for m in setup.TAG.finditer(text)],tags)
+        with self.assertRaises(ValueError):setup.arrange(dict(state,body=state["body"]+"\nMy manual note"))
+        with self.assertRaises(ValueError):setup.arrange(dict(state,body=state["body"]+"\n"+tags[0]))
+    def test_view_semantics_and_grouped_details(self):
+        for label in ["待核對","不符合"]:
+            v=next(v for v in B["views"] if v["place"]==label)
+            self.assertEqual(v["type"],"list")
+        board=next(v for v in B["views"] if v["name"]=="我的追蹤")
+        for clause in ['FILTER "納入名單" = TRUE','FILTER "目前分類" != "不符合"',
+                       'GROUP BY "追蹤狀態" HIDE EMPTY','CARD LAYOUT compact','SORT BY "首次發現" DESC']:
+            self.assertIn(clause,board["configure"])
+        sections=B["rowLayout"]["main"][1]["sections"]
+        self.assertEqual([x["name"] for x in sections],["重點與下一步","核對與追蹤","工作條件","日期與證據"])
+        props=[p for section in sections for p in section["properties"]]
+        self.assertIn({"property":"去重鍵","visibility":"hide"},props)
+        for v in B["views"]:
+            if v["source"]=="jobs" and v["type"]!="chart":
+                self.assertIn('SHOW "國家", "職位", "公司", "來源連結"',v["configure"])
+                self.assertNotIn("去重鍵",v["configure"])
+    def test_classification_truth_table_matches_space(self):
+        expression=re.search(r"FORMULA\('(.+?)'\)",B["jobs"]["schema"]).group(1)
+        db=sqlite3.connect(":memory:"); self.addCleanup(db.close)
+        db.create_function("if",3,lambda yes,a,b:a if yes else b)
+        db.create_function("empty",1,lambda v:not v)
+        for ai in space_render.CATEGORIES:
+            for reviewed in [False,True]:
+                for positive in [False,True]:
+                    for status,canonical in [("官方仍刊登","開放"),("雇主平台仍刊登","開放"),("待確認現況","待查證"),("已下架","已關閉"),("","")]:
+                        for url in ["","https://careers.example.test/job/42"]:
+                            p={"核實狀態":status,"來源連結":url,"條件評估":ai,"已自行核對":reviewed,"符合我的條件":positive}
+                            db.create_function("prop",1,p.__getitem__)
+                            actual=db.execute("SELECT "+expression).fetchone()[0]
+                            expected=space_render.effective({**p,"職缺狀態":canonical,"職缺連結":url})
+                            self.assertEqual(actual,expected)
+
+class NumericContractTest(unittest.TestCase):
+    def test_zero_fraction_and_prose_conflict(self):
+        p={"最高要求年資":0,"最低符合度":7.5,"文字偏好":"只接受新鮮人。"}
+        result=preferences.reconcile(p,[{"field":"最高要求年資","value":2}])
+        self.assertEqual(result["effective"]["最高要求年資"],0)
+        self.assertEqual(result["original_prose"],p["文字偏好"])
+        self.assertEqual(len(result["unresolved"]),1)
+        self.assertEqual(preferences.reconcile({"最高要求年資":0.5},[])["effective"]["最高要求年資"],0.5)
+    def test_invalid_numeric_controls(self):
+        for value in [True,False,"3",-1,float("nan"),float("inf")]:
+            with self.subTest(value=value),self.assertRaises(ValueError):
+                preferences.reconcile({"最高要求年資":value},[])
+        with self.assertRaises(ValueError):preferences.reconcile({"最低符合度":11},[])
+    def test_evidence_and_manual_metric_ownership(self):
+        url="https://careers.example.test/job/42"
+        data={"score":{"value":8.5,"basis":"Required skills match","candidate_basis":"Documented project"},
+              "required_years":{"value":0,"weight":"required","quote":"No work experience required","url":url}}
+        schema={"符合度":"number","要求年資":"number"}
+        patch,gaps,baseline=metrics.enrich(data,url,{},schema)
+        self.assertEqual(patch,{"符合度":8.5,"要求年資":0})
+        patch,gaps,_=metrics.enrich(data,url,{"符合度":6},schema,{"符合度":9})
+        self.assertNotIn("符合度",patch); self.assertIn("符合度",gaps)
+        patch,_,_=metrics.enrich(data,url,{"符合度":6},schema,{"符合度":6})
+        self.assertEqual(patch["符合度"],8.5)
+        bad=copy.deepcopy(data);bad["required_years"]["quote"]="Experience preferred"
+        with self.assertRaises(ValueError):metrics.enrich(bad,url,{},schema)
+
+class SpaceContractTest(unittest.TestCase):
+    def record(self,index,**changes):
+        p={"國別":"TW","職缺":"Role "+str(index),"公司":"Fixture","職缺連結":"https://careers.example.test/job/"+str(index),
+           "職缺狀態":"開放","條件評估":"待核對","市場類別":"主要","納入名單":"__YES__",
+           "已自行核對":"__NO__","符合我的條件":"__NO__","追蹤進度":"未檢視","個人筆記":"",
+           "date:首次發現:start":"2026-01-01T00:00:00Z"}
+        p.update(changes)
+        return {"page_id":"fixture-"+str(index),"page_url":"https://pages.example.test/"+str(index),"properties":p}
+    def test_space_setup_uses_actual_space_and_private_gate(self):
+        calls=space_calls.build_calls({"fresh_build":True})
+        self.assertEqual(calls[0]["tool"],"chatgpt_space_create_space")
+        state={"fresh_build":True,"space":{"id":"space-fixture","root_page_id":"root-fixture"}}
+        self.assertEqual([c["tool"] for c in space_calls.build_calls(state)],
+                         ["chatgpt_space_read_page","chatgpt_space_get_page_sharing"])
+        state.update(private_verified=True,creation_key="fictional-test",pages={})
+        for name in space_calls.BLUEPRINT["children"]:
+            c,=space_calls.build_calls(state)
+            self.assertEqual(c["arguments"]["title"],name)
+            self.assertEqual(c["arguments"]["parent_page_id"],"root-fixture")
+            state["pages"][name]={"id":"page-"+name}
+        self.assertEqual(space_calls.build_calls(state),[])
+        with self.assertRaises(ValueError):space_calls.build_calls({"fresh_build":True,"space_creation_uncertain":True})
+
+    def test_space_rejects_duplicate_or_missing_child_identities(self):
+        state={"fresh_build":True,"space":{"id":"space-fixture","root_page_id":"root-fixture"},
+               "private_verified":True,"creation_key":"fictional-test","pages":{}}
+        names=space_calls.BLUEPRINT["children"]
+        for pages in ({names[0]:{"id":"root-fixture"}},
+                      {names[0]:{"id":"same"},names[1]:{"id":"same"}},
+                      {names[0]:{"url":"https://pages.example.test/1"}}):
+            state["pages"]=pages
+            with self.assertRaises(ValueError):space_calls.build_calls(state)
+
+    def test_tracking_roundtrip_preserves_manual_inputs_and_dates(self):
+        records=[self.record(1),self.record(2,條件評估="不符合",個人筆記="keep | pipe\nsecond line",追蹤進度="已收藏")]
+        text=space_render.tracking(records)
+        self.assertIn("# 目前追蹤\n",text);self.assertIn("# 其他紀錄\n",text)
+        manual=space_render.read_tracking(text,records)
+        final=space_render.preserve_tracking(records,manual)
+        self.assertEqual(final[1]["properties"]["個人筆記"],"keep | pipe\nsecond line")
+        self.assertEqual(final[1]["properties"]["追蹤進度"],"已收藏")
+        self.assertEqual(final[0]["properties"]["date:首次發現:start"],records[0]["properties"]["date:首次發現:start"])
+        with self.assertRaises(ValueError):space_render.read_tracking(text.split("# 其他紀錄")[0],records)
+    def test_queues_scope_closure_gate_and_chart_share_counts(self):
+        records=[self.record(1,條件評估="符合條件"),self.record(2),self.record(3,條件評估="不符合"),
+                 self.record(4,條件評估="符合條件",市場類別="探索"),
+                 self.record(5,職缺狀態="已關閉",已自行核對="__YES__",符合我的條件="__YES__",
+                             **{"date:下架確認:start":"2026-01-03T00:00:00Z"}),
+                 self.record(6,條件評估="符合條件",職缺連結="")]
+        counts=space_render.summary(records)
+        self.assertEqual(counts,{"符合條件":1,"待核對":2,"不符合":2})
+        recent=space_render.closed_recently(records,"2026-01-05T00:00:00Z")
+        self.assertEqual([r["page_id"] for r in recent],["fixture-5"])
+        visual=space_render.overview_html(counts,"2026-01-05T00:00:00Z")
+        self.assertIn('data-total="5"',visual);self.assertNotIn("https://",visual)
+        self.assertNotIn("<script",visual)
+    def test_root_order_and_real_links(self):
+        pages={n:{"url":"https://pages.example.test/"+str(i)} for i,n in enumerate(space_calls.BLUEPRINT["children"])}
+        blocks=space_render.root_blocks([self.record(1)],pages,"2026-01-05T00:00:00Z")
+        headings=[b[2:] for b in blocks if b.startswith("# ")]
+        self.assertEqual(headings,space_calls.BLUEPRINT["home_order"])
+        self.assertIn("原始職缺",space_render.listing([self.record(1)]))
+
+class SpaceScopeRegressionTest(unittest.TestCase):
+    def test_exploratory_new_record_never_defaults_to_primary(self):
+        obs={"country":"CA","title":"Firmware Engineer","employer":"Fixture","location":"Toronto",
+             "url":"https://careers.example.test/job/42","vacancy":"開放","assessment":"待核對",
+             "reason":"Work rights unknown","observed_at":"2026-01-01T01:00:00Z",
+             "run_started_at":"2026-01-01T00:00:00Z","in_scope":True,
+             "open_signal":"application_available","eligible_markets":["CA"],
+             "link_evidence":{"kind":"employer","final_url":"https://careers.example.test/job/42",
+                              "posting_title":"Firmware Engineer","employer":"Fixture"}}
+        with self.assertRaises(ValueError):space_state.plan([],obs)
+        result=space_state.plan([],obs,market_scope={"primary":["TW"],"exploratory":["CA"]})
+        self.assertEqual(result["properties"]["市場類別"],"探索")
+
+class PreservationRegressionTest(unittest.TestCase):
+    def test_note_newline_and_literal_backslash_n_stay_distinct(self):
+        for note in ["line one\\nline two",r"line one\nline two","pipe | and <tag> and \\\\"]:
+            encoded=space_render.note_cell(note)
+            self.assertEqual(space_render.read_note(encoded),note)
+    def test_missing_source_legacy_record_renders_pending_without_link(self):
+        r=SpaceContractTest().record(1,職缺連結="",條件評估="符合條件")
+        self.assertEqual(space_render.effective(r["properties"]),"待核對")
+        self.assertIn("來源待核對",space_render.listing([r]))
+    def test_version_numbers_and_preferred_years_are_not_required_experience(self):
+        for quote in ["Python 3 is required","3 years of experience preferred","No experience preferred"]:
+            with self.assertRaises(ValueError):
+                metrics.enrich({"required_years":{"value":3,"weight":"required","quote":quote,
+                    "url":"https://careers.example.test/job/42"}},"https://careers.example.test/job/42",{},
+                    {"要求年資":"number"})

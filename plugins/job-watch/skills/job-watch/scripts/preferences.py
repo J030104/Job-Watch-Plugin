@@ -7,19 +7,25 @@ structured settings win pending resolution; no user-owned field is mutated.
 """
 import json
 import sys
+from metrics import number
 
 
 FIELDS = ("目標職務", "搜尋地區", "學經歷與技能", "工作資格", "公司偏好", "必要條件", "排除條件", "版面與更新頻率",
-          "主要市場", "探索市場", "市場輪替", "可到職條件", "通知偏好")
+          "主要市場", "探索市場", "市場輪替", "可到職條件", "通知偏好", "最低符合度", "最高要求年資", "規則版本", "更新偏好", "時區")
 
 
 def reconcile(properties, proposals):
-    structured = {key: properties[key] for key in FIELDS if properties.get(key)}
+    structured = {key: properties[key] for key in FIELDS if key in properties and properties[key] not in (None, "", [], {})}
+    for key, maximum in (("最低符合度", 10), ("最高要求年資", 100)):
+        if key in structured:
+            number(structured[key], key, maximum)
     prose = properties.get("文字偏好") or ""
     effective = dict(structured)
     conflicts = []
     for proposal in proposals:
         field, value = proposal["field"], proposal["value"]
+        if field in {"最低符合度", "最高要求年資"}:
+            number(value, field, 10 if field == "最低符合度" else 100)
         if field not in FIELDS or not prose.strip() or not str(value).strip():
             raise ValueError("Proposals need a supported field, value and actual source prose")
         if field in effective and effective[field] != value:

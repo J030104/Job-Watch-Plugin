@@ -109,8 +109,8 @@ class DecisionTest(unittest.TestCase):
         blueprint = json.loads((SKILL / "references" / "notion.json").read_text())
         for name in decision.FIELDS_TYPES:
             self.assertIn('"' + name + '"', blueprint["jobs"]["schema"])
-        home = [view for view in blueprint["views"] if view["place"] == "home"]
-        self.assertEqual([view["name"] for view in home], ["職缺分類", "最新發現", "最近下架"])
+        home = [view for view in blueprint["views"] if view["place"] == "home" and view["source"] == "jobs"]
+        self.assertEqual([view["name"] for view in home], ["職缺總覽", "最新找到", "最近下架"])
         for view in home:
             self.assertNotIn("薪資資訊", view["configure"])
         queue = next(view for view in blueprint["views"] if view["place"] == "符合條件")
@@ -249,7 +249,7 @@ class CoverageTest(unittest.TestCase):
         self.assertEqual(changed["properties"], {"市場類別": "主要"})
         blueprint = json.loads((SKILL / "references" / "notion.json").read_text())
         for view in blueprint["views"]:
-            if view["place"] in {"home", "符合條件", "待核對", "不符合"}:
+            if view["source"] == "jobs" and view["place"] in {"home", "符合條件", "待核對", "不符合"}:
                 self.assertIn('FILTER "市場類別" = "主要"', view["configure"])
         self.assertIn('FILTER "市場類別" = "探索"', blueprint["optionalExploratoryView"]["configure"])
 

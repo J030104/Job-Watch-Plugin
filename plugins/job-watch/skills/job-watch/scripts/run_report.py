@@ -119,6 +119,7 @@ def finish(run_id, started_at, finished_at, plan, attempts, jobs, baseline, matc
     following = dict(previous)
     comparable_pages = set()
     active_by_tier = {"primary": 0, "exploratory": 0}
+    primary_categories = {"符合條件": 0, "待核對": 0, "不符合": 0}
     details, discovery = {}, {}
     failed_rechecks = set(invalidated_ids or [])
     for page, row in jobs.items():
@@ -128,6 +129,8 @@ def finish(run_id, started_at, finished_at, plan, attempts, jobs, baseline, matc
         tier = row.get("market_tier")
         if tier not in active_by_tier:
             raise ValueError("Resolve the saved primary/exploratory tier for every row before publishing KPIs")
+        if row["included"] and tier == "primary":
+            primary_categories[row["effective"]] += 1
         market_qualified = row["included"] and row["effective"] == "符合條件"
         active_by_tier[tier] += int(market_qualified)
         qualified = market_qualified and tier == "primary"
@@ -231,7 +234,8 @@ def finish(run_id, started_at, finished_at, plan, attempts, jobs, baseline, matc
     properties = {"主要市場覆蓋": market_text("primary"), "探索市場覆蓋": market_text("exploratory"),
                   "嘗試來源數": attempted, "核實來源數": verified, "新增符合數": len(changes["newly_qualified"]),
                   "來源異動數": source_count, "偏好異動數": len(changes["preferences_changed"]),
-                  "目前符合數": active_by_tier["primary"], "涵蓋缺口": "\n".join(gap_lines) or "無已知缺口",
+                  "目前符合數": active_by_tier["primary"], "待核對": primary_categories["待核對"],
+                  "排除數": primary_categories["不符合"], "涵蓋缺口": "\n".join(gap_lines) or "無已知缺口",
                   "基準執行": baseline.get("run_id") or "首次盤點"}
     mapped, unavailable = mapped_run_fields(properties, schema, field_map)
     return {"properties": mapped, "unavailable_run_fields": unavailable, "partial": partial,

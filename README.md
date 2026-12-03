@@ -18,16 +18,20 @@ The marketplace name is `job-watch-plugins`; the plugin is `job-watch`. Start a 
 
 > Use $job-watch to build a new private job-search dashboard. Ask about any missing requirements that materially affect matching, then research a bounded first set of real employer postings.
 
-For a pinned release, replace `--ref main` with `--ref v0.2.1`. To refresh a tracked source, run `codex plugin marketplace upgrade job-watch-plugins`, reinstall/update the plugin using your client's supported flow, then start a new conversation.
+For a pinned release, replace `--ref main` with `--ref v0.3.0`. To refresh a tracked source, run `codex plugin marketplace upgrade job-watch-plugins`, reinstall/update the plugin using your client's supported flow, then start a new conversation.
 
-Download archives from [release v0.2.1](https://github.com/J030104/Job-Watch-Plugin/releases/tag/v0.2.1). For the complete local marketplace archive, extract `Job-Watch-Plugin-0.2.1.zip`, open its `Job-Watch-Plugin` directory, and run:
+Download archives from [release v0.3.0](https://github.com/J030104/Job-Watch-Plugin/releases/tag/v0.3.0). For the complete local marketplace archive, extract `Job-Watch-Plugin-0.3.0.zip`, open its `Job-Watch-Plugin` directory, and run:
 
 ```sh
 codex plugin marketplace add .
 codex plugin add job-watch@job-watch-plugins
 ```
 
-The smaller `job-watch-0.2.1.zip` contains just the standalone plugin directory for an existing local marketplace. Keep its manifests and `skills/` together; point that marketplace's catalog at the unpacked `job-watch` directory.
+The smaller `job-watch-0.3.0.zip` contains just the standalone plugin directory for an existing local marketplace. Keep its manifests and `skills/` together; point that marketplace's catalog at the unpacked `job-watch` directory.
+
+## ChatGPT Space
+
+Choose ChatGPT Space in the first prompt to create a new private Space with native editable requirements and tracking inputs, source-linked job Pages, classification queues and a private overview visualization. The host must expose working Space creation, Page read/write and visualization tools. Queues and charts update when the plugin refreshes; native Markdown tables are not Notion database views or formulas. No Notion write is performed on this route. A missing or disabled create_space operation is reported as a blocker, never represented as a successful new Space.
 
 ## Requirements and scope
 

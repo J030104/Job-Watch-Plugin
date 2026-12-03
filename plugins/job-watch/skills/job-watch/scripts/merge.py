@@ -17,6 +17,7 @@ import sys
 from datetime import datetime, timezone
 
 from job_schema import bind_rows, options
+from metrics import enrich as enrich_metrics
 from decision import build as build_decision, evidence_times
 from urllib.parse import parse_qsl, unquote_plus, urlsplit, urlunsplit
 
@@ -179,6 +180,15 @@ def plan(rows, observation, url_property="職缺連結", vacancy_property="職�
             result["action"] = "update"
         if gaps:
             result.setdefault("decision_gaps", {}).update(gaps)
+    if observation.get("metrics"):
+        patch, gaps, metric_baseline = enrich_metrics(observation["metrics"], job_url(observation["url"]),
+            previous, schema, observation.get("metric_baseline"))
+        result["properties"].update(patch)
+        result["metric_baseline"] = metric_baseline
+        if gaps:
+            result.setdefault("decision_gaps", {}).update(gaps)
+        if patch and result["action"] == "skip":
+            result["action"] = "update"
     if observation.get("discovery_url"):
         # A locator for run history only; the user-facing posting URL remains verified independently.
         found_at = job_url(observation["discovery_url"])

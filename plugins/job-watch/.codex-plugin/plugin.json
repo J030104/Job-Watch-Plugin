@@ -8,11 +8,11 @@
       "Refresh my Job Watch without overwriting my application status or notes."
     ],
     "displayName": "Job Watch",
-    "longDescription": "Build a private job tracker around your qualifications and preferences. Notion is the default; another supported destination may be selected when its tools support the workflow. Native Notion dashboards include a classification chart, latest discoveries, recently confirmed closures, editable table/text preferences, five work destinations and an optional tracking board. Public employer and authorized ATS evidence supports each saved posting and its current qualification. Refreshes revisit included qualified roles, preserve manual decisions and notes, and record source coverage, uncertainty and changes. Requires the host's connected storage and public search/read tools; native charts depend on Notion support and plan. Optional bundled Python helpers need no credentials, with the typed blueprint available for supported hosts without a shell. No user API keys, server, automatic applications or new signup are required by the package. Scheduling depends on separately available host support and explicit user instruction. This package does not activate a background service on installation.",
+    "longDescription": "Build a private job tracker from your real qualifications and preferences. Choose ChatGPT Space for native editable requirement and tracking Pages, verified employer-linked job details, classification queues, coverage history and a private overview visualization. Notion remains an optional destination with native saved views, grouped details, typed rules and a chart or relation-based count summary. Refresh reads the latest table and prose inputs, rechecks included qualified openings and preserves manual notes, stages, decisions and first-found dates. Space queues and visuals update during refresh; Markdown tables are not database formulas. Requires the host's authorized storage and public search/read tools. Installation creates no connection, applications, outreach or active schedule. Optional Python helpers plan and validate without network access or credentials.",
     "shortDescription": "Find roles. Track evidence."
   },
   "name": "job-watch",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "A guided job discovery and evidence tracking workflow with Notion as the default, optional destination.",
   "keywords": [
     "job-search",

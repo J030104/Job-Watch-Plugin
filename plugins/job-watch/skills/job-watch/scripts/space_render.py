@@ -60,6 +60,26 @@ def listing(records):
                      cell(p.get("建議下一步",""))])
     return table(["國家","職位","公司","來源連結","符合度","目前分類","下一步"],rows) if rows else "目前沒有此分類的職缺。"
 
+def table_layout_operations(page_snapshot):
+    """Guard native table widths using the exact current Page snapshot."""
+    widths={"設定":140,"值":600,"國家":64,"職位":200,"公司":110,
+            "來源連結":100,"符合度":64,"目前分類":100,"下一步":160,
+            "追蹤進度":100,"已自行核對":100,"符合我的條件":110,"個人筆記":280}
+    operations=[]
+    for block in page_snapshot["content"]["blocks"]:
+        text=block["markdown"]
+        if not text.startswith("|"):
+            continue
+        headers=[v.strip() for v in text.splitlines()[0].strip()[1:-1].split("|")]
+        sizes=[widths.get(v,120) for v in headers]
+        desired={"layout":"normal","tableWidths":[sizes]}
+        if all(block.get("metadata",{}).get(k)==v for k,v in desired.items()):
+            continue
+        operations.append({"op":"set_block_metadata","block_id":block["id"],
+                           "expected_hash":block["hash"],"metadata":desired})
+    return operations
+
+
 def sorted_records(records):
     return sorted(records,key=lambda r:r["properties"].get("date:首次發現:start",""),reverse=True)
 

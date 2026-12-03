@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- Apply guarded native table widths after live UI inspection found overly narrow default preference columns.
+- Add an idempotent layout planner that preserves unrelated metadata and a regression test for observed block identities/hashes.
+
 ## 0.3.0
 
 - Add an actual connected ChatGPT Space route with private placement checks, nine native work Pages, canonical editable tracking inputs, source-backed job detail Pages and a private classification visualization.

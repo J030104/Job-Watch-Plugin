@@ -12,7 +12,7 @@
     "shortDescription": "Find roles. Track evidence."
   },
   "name": "job-watch",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "A guided job discovery and evidence tracking workflow with Notion as the default, optional destination.",
   "keywords": [
     "job-search",

@@ -1,10 +1,10 @@
 # Validation
 
-Version: 0.3.0. Local checks on macOS, 2026-12-03.
+Version: 0.3.1. Local checks on macOS, 2026-12-03.
 
 ## Offline checks
 
-- 45 standard-library tests pass, covering qualification, direct source gates, rechecks, scope separation, typed numerical criteria, metric ownership, manual field preservation, Notion layout planning, and the new Space setup/render/refresh adapters.
+- 46 standard-library tests pass, covering qualification, direct source gates, rechecks, scope separation, typed numerical criteria, metric ownership, manual field preservation, Notion layout planning, and the new Space setup/render/refresh adapters.
 - Package structure and privacy scanner passes all distributable text files. Both manifests agree on 0.3.0 and the package contains no account bindings or private test data.
 - Fixtures use fictional profiles and reserved test posting URLs.
 
@@ -12,7 +12,7 @@ These checks do not establish live openings, connected tool availability, succes
 
 ## Live checks
 
-Fresh public-source installation, actual onboarding, private Space creation and refresh for 0.3.0 are pending at publication time. Record results separately after the release is installed. No live Notion creation or refresh is claimed for this release. No official marketplace review is claimed.
+Version 0.3.0 completed a fresh public-tag installation, actual installed-skill onboarding and connected private Space creation. Its first live UI inspection exposed narrow preference columns; 0.3.1 adds guarded native widths. Full population, refresh preservation and complete UI acceptance remain pending. Fresh installation and invocation of 0.3.1 are pending at publication time. Record subsequent private test evidence separately. No live Notion creation or refresh is claimed for this release. No official marketplace review is claimed.
 
 The previous 0.2.1 release had public installation/provenance checks; those are not evidence that 0.3.0 passes the new live workflow.
 

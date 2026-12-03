@@ -184,6 +184,17 @@ class SpaceContractTest(unittest.TestCase):
             state["pages"]=pages
             with self.assertRaises(ValueError):space_calls.build_calls(state)
 
+
+    def test_native_table_widths_use_guarded_read_and_keep_other_metadata(self):
+        b={"id":"table-fixture","hash":"observed-hash","markdown":"| 設定 | 值 |\n| --- | --- |\n| 規則 | long text |","metadata":{"other":"preserved"}}
+        page={"content":{"blocks":[b]}}
+        ops=space_render.table_layout_operations(page)
+        self.assertEqual(ops,[{"op":"set_block_metadata","block_id":"table-fixture","expected_hash":"observed-hash",
+                             "metadata":{"layout":"normal","tableWidths":[[140,600]]}}])
+        self.assertNotIn("other",ops[0]["metadata"])
+        b["metadata"].update(ops[0]["metadata"])
+        self.assertEqual(space_render.table_layout_operations(page),[])
+
     def test_tracking_roundtrip_preserves_manual_inputs_and_dates(self):
         records=[self.record(1),self.record(2,條件評估="不符合",個人筆記="keep | pipe\nsecond line",追蹤進度="已收藏")]
         text=space_render.tracking(records)

@@ -1,0 +1,9 @@
+interface:
+  display_name: Job Watch
+  short_description: Discover roles and preserve job evidence
+  default_prompt: Use $job-watch to set up or refresh my job tracker in my chosen
+    supported destination.
+policy:
+  allow_implicit_invocation: true
+
+

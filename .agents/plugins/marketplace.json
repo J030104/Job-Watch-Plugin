@@ -1,0 +1,20 @@
+{
+  "name": "job-watch-plugins",
+  "interface": {
+    "displayName": "Job Watch Plugins"
+  },
+  "plugins": [
+    {
+      "name": "job-watch",
+      "source": {
+        "source": "local",
+        "path": "./plugins/job-watch"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

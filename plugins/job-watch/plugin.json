@@ -1,0 +1,31 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "description": "A guided job discovery and evidence tracking workflow with Notion as the default, optional destination.",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "capabilities": [],
+        "category": "Productivity",
+        "defaultPrompt": [
+          "Set up my Job Watch. Suggest search criteria and views from my context, using a supported destination.",
+          "Run a small job search using my latest saved rules and separate verified matches from leads.",
+          "Refresh my Job Watch without overwriting my application status or notes."
+        ],
+        "displayName": "Job Watch",
+        "longDescription": "Build a private job tracker around your qualifications and preferences. Notion is the default; another supported destination may be selected when its tools support the workflow. Native Notion dashboards include a classification chart, latest discoveries, recently confirmed closures, editable table/text preferences, five work destinations and an optional tracking board. Public employer and authorized ATS evidence supports each saved posting and its current qualification. Refreshes revisit included qualified roles, preserve manual decisions and notes, and record source coverage, uncertainty and changes. Requires the host's connected storage and public search/read tools; native charts depend on Notion support and plan. Optional bundled Python helpers need no credentials, with the typed blueprint available for supported hosts without a shell. No user API keys, server, automatic applications or new signup are required by the package. Scheduling depends on separately available host support and explicit user instruction. This package does not activate a background service on installation.",
+        "shortDescription": "Find roles. Track evidence."
+      },
+      "onboardingSkill": "./skills/job-watch/SKILL.md"
+    }
+  },
+  "keywords": [
+    "job-search",
+    "notion",
+    "evidence",
+    "career"
+  ],
+  "name": "job-watch",
+  "version": "0.2.1",
+  "repository": "https://github.com/J030104/Job-Watch-Plugin",
+  "homepage": "https://github.com/J030104/Job-Watch-Plugin"
+}

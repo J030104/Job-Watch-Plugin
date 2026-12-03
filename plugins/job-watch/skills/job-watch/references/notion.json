@@ -1,0 +1,158 @@
+{
+  "home": "Job Watch",
+  "children": [
+    "符合條件",
+    "待核對",
+    "不符合",
+    "全部職缺",
+    "執行紀錄"
+  ],
+  "jobs": {
+    "title": "全部職缺",
+    "schema": "CREATE TABLE (\"職缺\" TITLE, \"國別\" RICH_TEXT, \"公司\" RICH_TEXT, \"地點\" RICH_TEXT, \"職缺連結\" URL, \"雇主職缺編號\" RICH_TEXT, \"去重鍵\" RICH_TEXT, \"職缺狀態\" SELECT('開放','待查證','已關閉'), \"條件評估\" SELECT('符合條件','待核對','不符合'), \"依據與原因\" RICH_TEXT, \"首次發現\" DATE, \"最近查核\" DATE, \"下架確認\" DATE, \"納入名單\" CHECKBOX, \"已自行核對\" CHECKBOX, \"符合我的條件\" CHECKBOX, \"目前分類\" FORMULA('if(prop(\"職缺狀態\") == \"已關閉\", \"不符合\", if(empty(prop(\"職缺連結\")), \"待核對\", if(prop(\"職缺狀態\") == \"開放\", if(prop(\"已自行核對\"), if(prop(\"符合我的條件\"), \"符合條件\", \"不符合\"), prop(\"條件評估\")), \"待核對\")))'), \"追蹤進度\" SELECT('待考慮','已收藏','已投遞','面試中','已封存'), \"個人筆記\" RICH_TEXT, \"要求摘要\" RICH_TEXT, \"符合與缺口\" RICH_TEXT, \"建議下一步\" RICH_TEXT, \"建議優先度\" SELECT('優先','一般','稍後'), \"雇用類型\" RICH_TEXT, \"職級\" RICH_TEXT, \"到職條件\" RICH_TEXT, \"到職適配\" RICH_TEXT, \"工作資格原文\" RICH_TEXT, \"薪資資訊\" RICH_TEXT, \"工作方式\" RICH_TEXT, \"刊登依據\" RICH_TEXT, \"截止依據\" RICH_TEXT, \"刊登日期\" DATE, \"截止日期\" DATE, \"市場類別\" SELECT('主要','探索'))"
+  },
+  "runs": {
+    "title": "執行紀錄",
+    "schema": "CREATE TABLE (\"執行\" TITLE, \"開始時間\" DATE, \"完成時間\" DATE, \"結果\" SELECT('進行中','完成','部分完成','中斷'), \"規則摘要\" RICH_TEXT, \"來源與缺口\" RICH_TEXT, \"新增\" NUMBER, \"更新\" NUMBER, \"主要市場覆蓋\" RICH_TEXT, \"探索市場覆蓋\" RICH_TEXT, \"涵蓋缺口\" RICH_TEXT, \"基準執行\" RICH_TEXT, \"嘗試來源數\" NUMBER, \"核實來源數\" NUMBER, \"新增符合數\" NUMBER, \"來源異動數\" NUMBER, \"偏好異動數\" NUMBER, \"目前符合數\" NUMBER)"
+  },
+  "rowLayout": {
+    "main": [
+      {
+        "type": "title",
+        "pinnedProperties": [
+          "職缺連結"
+        ]
+      },
+      {
+        "type": "properties",
+        "properties": [
+          {
+            "property": "國別"
+          },
+          {
+            "property": "要求摘要"
+          },
+          {
+            "property": "符合與缺口"
+          },
+          {
+            "property": "建議下一步"
+          },
+          {
+            "property": "建議優先度"
+          },
+          {
+            "property": "已自行核對"
+          },
+          {
+            "property": "符合我的條件"
+          },
+          {
+            "property": "目前分類"
+          },
+          {
+            "property": "去重鍵",
+            "visibility": "hide"
+          }
+        ]
+      },
+      {
+        "type": "editor"
+      },
+      {
+        "type": "discussions"
+      }
+    ]
+  },
+  "views": [
+    {
+      "place": "home",
+      "source": "jobs",
+      "name": "職缺分類",
+      "type": "chart",
+      "configure": "FILTER \"納入名單\" = TRUE; FILTER \"市場類別\" = \"主要\"; GROUP BY \"目前分類\"; CHART donut AGGREGATE count"
+    },
+    {
+      "place": "home",
+      "source": "jobs",
+      "name": "最新發現",
+      "type": "table",
+      "configure": "FILTER \"納入名單\" = TRUE; FILTER \"市場類別\" = \"主要\"; SORT BY \"首次發現\" DESC; SHOW \"國別\", \"職缺\", \"職缺連結\", \"公司\", \"首次發現\", \"目前分類\""
+    },
+    {
+      "place": "home",
+      "source": "jobs",
+      "name": "最近下架",
+      "type": "table",
+      "configure": "FILTER \"納入名單\" = TRUE; FILTER \"市場類別\" = \"主要\"; FILTER \"職缺狀態\" = \"已關閉\"; FILTER \"下架確認\" >= \"one_week_ago\"; SORT BY \"下架確認\" DESC; SHOW \"國別\", \"職缺\", \"職缺連結\", \"公司\", \"下架確認\""
+    },
+    {
+      "place": "符合條件",
+      "source": "jobs",
+      "name": "符合條件",
+      "type": "table",
+      "configure": "FILTER \"納入名單\" = TRUE; FILTER \"市場類別\" = \"主要\"; FILTER \"目前分類\" = \"符合條件\"; SORT BY \"首次發現\" DESC; SHOW \"國別\", \"職缺\", \"職缺連結\", \"公司\", \"建議下一步\", \"職缺狀態\", \"目前分類\", \"已自行核對\", \"符合我的條件\""
+    },
+    {
+      "place": "待核對",
+      "source": "jobs",
+      "name": "待核對",
+      "type": "table",
+      "configure": "FILTER \"納入名單\" = TRUE; FILTER \"市場類別\" = \"主要\"; FILTER \"目前分類\" = \"待核對\"; SORT BY \"首次發現\" DESC; SHOW \"國別\", \"職缺\", \"職缺連結\", \"公司\", \"建議下一步\", \"職缺狀態\", \"目前分類\", \"已自行核對\", \"符合我的條件\""
+    },
+    {
+      "place": "不符合",
+      "source": "jobs",
+      "name": "不符合",
+      "type": "table",
+      "configure": "FILTER \"納入名單\" = TRUE; FILTER \"市場類別\" = \"主要\"; FILTER \"目前分類\" = \"不符合\"; SORT BY \"首次發現\" DESC; SHOW \"國別\", \"職缺\", \"職缺連結\", \"公司\", \"建議下一步\", \"職缺狀態\", \"目前分類\", \"已自行核對\", \"符合我的條件\""
+    },
+    {
+      "place": "jobs",
+      "source": "jobs",
+      "name": "全部職缺",
+      "type": "table",
+      "configure": "SORT BY \"首次發現\" DESC; SHOW \"國別\", \"職缺\", \"職缺連結\", \"公司\", \"市場類別\", \"納入名單\", \"目前分類\", \"職缺狀態\", \"已自行核對\", \"符合我的條件\", \"追蹤進度\", \"首次發現\""
+    },
+    {
+      "place": "runs",
+      "source": "runs",
+      "name": "執行紀錄",
+      "type": "table",
+      "configure": "SORT BY \"開始時間\" DESC; SHOW \"執行\", \"開始時間\", \"結果\", \"新增符合數\", \"目前符合數\", \"涵蓋缺口\""
+    },
+    {
+      "place": "preferences",
+      "source": "preferences",
+      "name": "條件表格",
+      "type": "table",
+      "configure": "SHOW \"名稱\", \"目標職務\", \"搜尋地區\", \"學經歷與技能\", \"工作資格\", \"公司偏好\", \"必要條件\", \"排除條件\", \"版面與更新頻率\", \"主要市場\", \"探索市場\", \"市場輪替\", \"可到職條件\", \"通知偏好\""
+    },
+    {
+      "place": "preferences",
+      "source": "preferences",
+      "name": "文字描述",
+      "type": "table",
+      "configure": "SHOW \"名稱\", \"文字偏好\"; WIDTH \"文字偏好\" 560"
+    }
+  ],
+  "optionalTrackingBoard": {
+    "place": "jobs",
+    "source": "jobs",
+    "name": "追蹤看板",
+    "type": "board",
+    "configure": "GROUP BY \"追蹤進度\"; SHOW \"國別\", \"職缺\", \"職缺連結\", \"公司\", \"目前分類\""
+  },
+  "preferences": {
+    "title": "搜尋偏好",
+    "schema": "CREATE TABLE (\"名稱\" TITLE, \"目標職務\" RICH_TEXT, \"搜尋地區\" RICH_TEXT, \"學經歷與技能\" RICH_TEXT, \"工作資格\" RICH_TEXT, \"公司偏好\" RICH_TEXT, \"必要條件\" RICH_TEXT, \"排除條件\" RICH_TEXT, \"版面與更新頻率\" RICH_TEXT, \"文字偏好\" RICH_TEXT, \"主要市場\" RICH_TEXT, \"探索市場\" RICH_TEXT, \"市場輪替\" RICH_TEXT, \"可到職條件\" RICH_TEXT, \"通知偏好\" RICH_TEXT)"
+  },
+  "optionalExploratoryView": {
+    "place": "jobs",
+    "source": "jobs",
+    "name": "探索市場",
+    "type": "table",
+    "configure": "FILTER \"納入名單\" = TRUE; FILTER \"市場類別\" = \"探索\"; SORT BY \"首次發現\" DESC; SHOW \"國別\", \"職缺\", \"職缺連結\", \"公司\", \"目前分類\", \"建議下一步\""
+  }
+}
+

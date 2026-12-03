@@ -195,6 +195,14 @@ class SpaceContractTest(unittest.TestCase):
         b["metadata"].update(ops[0]["metadata"])
         self.assertEqual(space_render.table_layout_operations(page),[])
 
+    def test_tracking_keeps_direct_source_visible_without_breaking_identity(self):
+        records=[self.record(1)]
+        text=space_render.tracking(records)
+        self.assertIn("[來源](https://careers.example.test/job/1)",text)
+        self.assertEqual(set(space_render.read_tracking(text,records)),{records[0]["page_url"]})
+        records[0]["properties"]["職缺連結"]=""
+        self.assertIn("來源待核對",space_render.tracking(records))
+
     def test_tracking_roundtrip_preserves_manual_inputs_and_dates(self):
         records=[self.record(1),self.record(2,條件評估="不符合",個人筆記="keep | pipe\nsecond line",追蹤進度="已收藏")]
         text=space_render.tracking(records)

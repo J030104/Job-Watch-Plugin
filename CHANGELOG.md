@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2
+
+- Keep direct employer/ATS links in the canonical tracking table during refresh; pending legacy sources retain an explicit warning.
+- Fit two-column job details as well as preferences, and document the hosted-scheduler boundary and bounded acceptance tests.
+
 ## 0.3.1
 
 - Apply guarded native table widths after live UI inspection found overly narrow default preference columns.

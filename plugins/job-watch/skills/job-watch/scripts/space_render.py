@@ -64,7 +64,7 @@ def table_layout_operations(page_snapshot):
     """Guard native table widths using the exact current Page snapshot."""
     widths={"設定":140,"值":600,"國家":64,"職位":200,"公司":110,
             "來源連結":100,"符合度":64,"目前分類":100,"下一步":160,
-            "追蹤進度":100,"已自行核對":100,"符合我的條件":110,"個人筆記":280}
+            "追蹤進度":100,"追蹤狀態":100,"項目":140,"來源事實／核對事項":600,"已自行核對":100,"符合我的條件":110,"個人筆記":280}
     operations=[]
     for block in page_snapshot["content"]["blocks"]:
         text=block["markdown"]
@@ -72,6 +72,8 @@ def table_layout_operations(page_snapshot):
             continue
         headers=[v.strip() for v in text.splitlines()[0].strip()[1:-1].split("|")]
         sizes=[widths.get(v,120) for v in headers]
+        if len(headers)==2:
+            sizes=[140,600]
         desired={"layout":"normal","tableWidths":[sizes]}
         if all(block.get("metadata",{}).get(k)==v for k,v in desired.items()):
             continue
@@ -133,7 +135,9 @@ def tracking(records):
         p=r["properties"]
         if not checked(p.get("納入名單")):
             continue
-        groups[effective(p)!="不符合"].append([cell(p.get("國別")),link(p["職缺"],r["page_url"]),
+        source=link("來源",p["職缺連結"]) if usable_url(p.get("職缺連結")) else "來源待核對"
+        job_link=link(p["職缺"],r["page_url"])+" · "+source
+        groups[effective(p)!="不符合"].append([cell(p.get("國別")),job_link,
             cell(p.get("追蹤進度","未檢視")),"是" if checked(p.get("已自行核對")) else "否",
             "是" if checked(p.get("符合我的條件")) else "否",note_cell(p.get("個人筆記",""))])
     return "# 目前追蹤\n\n"+table(BLUEPRINT["tracking_columns"],groups[True])+"\n\n# 其他紀錄\n\n"+table(BLUEPRINT["tracking_columns"],groups[False])

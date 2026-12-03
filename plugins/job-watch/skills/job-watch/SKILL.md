@@ -5,7 +5,7 @@ description: Build or refresh a user's private job dashboard in ChatGPT Space or
 
 # Job Watch
 
-A build request means create the actual selected-destination pages and supported native views in the selected workspace and return the resulting home URL. A refresh means read the dashboard's current preferences, research, save and verify the result. Use the user's language; the bundled fresh setup uses Traditional Chinese.
+A build request means create the actual selected-destination pages and supported native views in the selected workspace and return the resulting home URL. A refresh means read the dashboard's current preferences, research, save and verify the result. Use the user's language; the bundled fresh setup uses Traditional Chinese. Space output must use the bundled current_next_step guidance and child_page_blocks/validate_child_blocks: excluded roles cannot inherit priority follow-up, and native child titles are not repeated as body headings.
 
 ## Destination routing
 

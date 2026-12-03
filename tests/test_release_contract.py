@@ -227,7 +227,7 @@ class SpaceContractTest(unittest.TestCase):
     def test_rich_note_layout_survives_refresh_json_and_classification_move(self):
         cases=[("<p>first</p><p>second</p>","first\nsecond"),
                ("<p>a</p><p></p><p>b</p><p></p>","a\n\nb\n"),
-               (r"<p>C:\tools\new\\cache</p>",r"C:\tools\new\\cache"),
+               (r"<p>C:\\tools\\new\\\\cache</p>",r"C:\tools\new\\cache"),
                (r"<p>escaped \| entity &#124; literal &amp;#124;</p>","escaped | entity | literal &#124;"),
                ("<p>&lt;tag&gt;</p>","<tag>")]
         for markup,expected in cases:
@@ -304,9 +304,15 @@ class SpaceContractTest(unittest.TestCase):
         self.assertNotIn("<script",visual)
     def test_root_order_and_real_links(self):
         pages={n:{"url":"https://pages.example.test/"+str(i)} for i,n in enumerate(space_calls.BLUEPRINT["children"])}
-        blocks=space_render.root_blocks([self.record(1)],pages,"2026-01-05T00:00:00Z")
+        blocks=space_render.root_blocks([self.record(1,個人筆記="# 其他紀錄",追蹤進度="已收藏")],pages,"2026-01-05T00:00:00Z",{"最低符合度":7,"最高要求年資":0,"文字偏好":"Original criteria."})
         headings=[b[2:] for b in blocks if b.startswith("# ")]
         self.assertEqual(headings,space_calls.BLUEPRINT["home_order"])
+        self.assertEqual(blocks[0],"# 我的追蹤")
+        self.assertEqual(space_render.read_note(blocks[1].splitlines()[-1].split("|")[-2].strip()),"# 其他紀錄")
+        self.assertTrue(blocks[1].startswith("| 國家 | 職位 | 追蹤狀態"))
+        self.assertIn("| 最高要求年資 | 0 |","\n".join(blocks))
+        self.assertIn("Original criteria.",blocks)
+        self.assertNotIn("表格設定與文字描述","\n".join(blocks))
         self.assertIn("原始職缺",space_render.listing([self.record(1)]))
 
 class SpaceScopeRegressionTest(unittest.TestCase):
@@ -337,3 +343,127 @@ class PreservationRegressionTest(unittest.TestCase):
                 metrics.enrich({"required_years":{"value":3,"weight":"required","quote":quote,
                     "url":"https://careers.example.test/job/42"}},"https://careers.example.test/job/42",{},
                     {"要求年資":"number"})
+
+    def test_long_and_parenthesized_required_experience(self):
+        for value,quote in [
+            (3,"3+ years of production embedded hardware platform software development experience"),
+            (2,"2+ years of hardware platform development (drivers, boot firmware and device interfaces) experience"),
+            (3,"Three years of production embedded hardware platform software development experience")]:
+            patch,_,_=metrics.enrich({"required_years":{"value":value,"weight":"required","quote":quote,
+                "url":"https://careers.example.test/job/42"}},"https://careers.example.test/job/42",{},
+                {"要求年資":"number"})
+            self.assertEqual(patch["要求年資"],value)
+    def test_experience_match_does_not_cross_requirement_boundaries(self):
+        for quote in ["3 years of study. Professional experience required",
+                      "3 years of study; professional experience required",
+                      "3 years of study\nProfessional experience required",
+                      "3 years of study, 2 years of professional experience required"]:
+            with self.assertRaises(ValueError):
+                metrics.enrich({"required_years":{"value":3,"weight":"required","quote":quote,
+                    "url":"https://careers.example.test/job/42"}},"https://careers.example.test/job/42",{},
+                    {"要求年資":"number"})
+
+    def test_native_paragraph_snapshot_matches_rendered_punctuation_escapes(self):
+        markup=r"<p>native</p><p>literal \\n and C:\\tools\\\\cache, \*star\*, entity &#92;*, escaped \&amp;</p>"
+        expected="native\n"+r"literal \n and C:\tools\\cache, *star*, entity \*, escaped &amp;"
+        record=SpaceContractTest().record(1)
+        for _ in range(2):
+            text=space_render.tracking([record]).replace("| 否 | 否 |  |","| 否 | 否 | "+markup+" |",1)
+            manual=space_render.read_tracking(text,[record])
+            self.assertEqual(manual[record["page_url"]]["個人筆記"],expected)
+            record=space_render.preserve_tracking([record],manual)[0]
+            record=json.loads(json.dumps(record))
+            self.assertEqual(record["tracking_note_markup"],markup)
+
+class FollowUpRegressionTest(unittest.TestCase):
+    @staticmethod
+    def observation():
+        url="https://careers.example.test/job/42"
+        return {"country":"CA","title":"Firmware Engineer","employer":"Fixture","location":"Toronto",
+            "url":url,"requisition":"FW-42","observed_at":"2026-01-01T01:00:00Z",
+            "run_started_at":"2026-01-01T00:00:00Z","in_scope":True,"eligible_markets":["CA"],
+            "vacancy":"開放","assessment":"待核對","reason":"Work rights unknown",
+            "open_signal":"application_available","link_evidence":{"kind":"employer",
+                "final_url":url,"posting_title":"Firmware Engineer","employer":"Fixture"}}
+    def test_space_default_stage_does_not_migrate_existing_legacy_input(self):
+        scope={"primary":["TW"],"exploratory":["CA"]}
+        obs=self.observation()
+        first=space_state.plan([],obs,market_scope=scope)
+        self.assertEqual(first["properties"]["追蹤進度"],"未檢視")
+        previous={**first["properties"],"追蹤進度":"待考慮","個人筆記":"Keep this manual note"}
+        untouched=copy.deepcopy(previous)
+        later={**obs,"observed_at":"2026-01-02T01:00:00Z","run_started_at":"2026-01-02T00:00:00Z"}
+        result=space_state.plan([{"page_id":"fixture-role","properties":previous}],later,market_scope=scope)
+        following={**previous,**result["properties"]}
+        self.assertEqual(following["追蹤進度"],"待考慮")
+        self.assertEqual(following["個人筆記"],"Keep this manual note")
+        self.assertEqual(previous,untouched)
+    def test_exact_no_experience_field_abbreviations_are_zero(self):
+        url="https://careers.example.test/job/42"
+        for quote in ["No Work Expe.","No Work Exp.","No work experience"]:
+            patch,_,_=metrics.enrich({"required_years":{"value":0,"weight":"required","quote":quote,"url":url}},url,{},{"要求年資":"number"})
+            self.assertEqual(patch["要求年資"],0)
+    def test_unknown_or_preferred_experience_never_becomes_zero(self):
+        url="https://careers.example.test/job/42"
+        for quote in ["No work experience information available","No work expe preferred","No work experience disclosed"]:
+            with self.assertRaises(ValueError):
+                metrics.enrich({"required_years":{"value":0,"weight":"required","quote":quote,"url":url}},url,{},{"要求年資":"number"})
+    def test_job_creation_keys_are_stable_and_scoped(self):
+        key=space_calls.job_creation_key("root-fixture-a","req:fixture-42")
+        self.assertEqual(key,space_calls.job_creation_key("root-fixture-a","req:fixture-42"))
+        self.assertNotEqual(key,space_calls.job_creation_key("root-fixture-a","req:fixture-43"))
+        self.assertNotEqual(key,space_calls.job_creation_key("root-fixture-b","req:fixture-42"))
+        self.assertLessEqual(len(key),200)
+        self.assertRegex(key,r"^[A-Za-z0-9._:-]+$")
+    def test_job_creation_keys_require_real_scoping_inputs(self):
+        for root,identity in [("","req:fixture-42"),("root-fixture",""),(" root-fixture","req:fixture-42"),
+                              ("https://pages.example.test/root","req:fixture-42"),("page_space_fixture","req:fixture-42")]:
+            with self.assertRaises(ValueError):space_calls.job_creation_key(root,identity)
+    def test_compact_listing_preserves_full_detail_wording(self):
+        full="核對必要條件與工作權，"+"補充相關資格證據。"*20
+        row=SpaceContractTest().record(1,建議下一步=full)
+        output=space_render.listing([row])
+        projected=output.splitlines()[-1].split("|")[-2].strip()
+        self.assertLessEqual(len(projected),48)
+        self.assertTrue(projected.endswith("…"))
+        self.assertEqual(row["properties"]["建議下一步"],full)
+
+class CurrentGuidanceAndChildPagesTest(unittest.TestCase):
+    def record(self,**changes):
+        return SpaceContractTest().record(1,建議下一步="保留為優先核對項目，儘快確認申請窗口。",**changes)
+    def test_manual_rejection_overrides_current_guidance_without_rewriting_ai(self):
+        row=self.record(已自行核對="是",符合我的條件="否")
+        before=copy.deepcopy(row)
+        text=space_render.listing([row])
+        self.assertIn("已依人工判斷排除",text)
+        self.assertNotIn("優先核對",text)
+        self.assertEqual(row,before)
+        self.assertEqual(row["properties"]["條件評估"],"待核對")
+    def test_closed_or_ai_excluded_role_never_inherits_priority_guidance(self):
+        for changes,expected in [({"職缺狀態":"已關閉"},"已確認下架"),({"條件評估":"不符合"},"保留排除紀錄")]:
+            row=self.record(**changes)
+            self.assertIn(expected,space_render.current_next_step(row["properties"]))
+            self.assertNotIn("優先核對",space_render.listing([row]))
+    def test_active_unreviewed_role_retains_its_full_ai_recommendation(self):
+        row=self.record()
+        self.assertEqual(space_render.current_next_step(row["properties"]),row["properties"]["建議下一步"])
+    def test_all_child_bodies_avoid_repeating_native_titles(self):
+        row=self.record()
+        for name in space_calls.BLUEPRINT["children"]:
+            blocks=space_render.child_page_blocks(name,[row],"https://pages.example.test/root","2026-01-01T01:00:00Z")
+            self.assertEqual(blocks,space_render.validate_child_blocks(name,blocks))
+            self.assertIn("https://pages.example.test/root",blocks[0])
+        all_blocks=space_render.child_page_blocks("全部職缺",[row],"https://pages.example.test/root","2026-01-01T01:00:00Z")
+        self.assertIn("# 主要市場",all_blocks)
+        self.assertIn("# 探索市場",all_blocks)
+    def test_child_title_guard_rejects_duplicate_headings_in_combined_blocks(self):
+        for heading in ["# 不符合","## 不符合","### 不符合 ###","# 不符合\n\n保留人工排除紀錄"]:
+            with self.assertRaises(ValueError):
+                space_render.validate_child_blocks("不符合",[heading])
+    def test_child_guard_preserves_fenced_evidence_and_actual_history_links(self):
+        evidence="~~~text\n# 執行紀錄\n原樣保留\n~~~"
+        blocks=[evidence,"[實際run](https://pages.example.test/run)"]
+        before=copy.deepcopy(blocks)
+        result=space_render.child_page_blocks("執行紀錄",[],"https://pages.example.test/root","2026-01-01T01:00:00Z",blocks)
+        self.assertEqual(result[1:],blocks)
+        self.assertEqual(blocks,before)

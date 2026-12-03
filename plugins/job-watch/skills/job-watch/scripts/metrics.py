@@ -27,11 +27,11 @@ def enrich(data, direct_url, existing, schema, baseline=None):
         quote = item["quote"].lower()
         if re.search(r"preferred|加分|優先", quote) and not re.search(r"required|must|mandatory|必備|需要", quote):
             raise ValueError("Preferred experience is not a required-year gate")
-        suffix = r"\s*\+?\s*(?:years?|yrs?|年)(?:[a-z\s/-]{0,50}experience|[^0-9。;\n]{0,20}經驗)"
+        suffix = r"[ \t]*\+?[ \t]*(?:years?|yrs?|年)(?:[a-z \t/(),\x27-]*\bexperience\b|[^0-9。;\n]{0,20}經驗)"
         literals = [float(n) for n in re.findall(r"(\d+(?:\.\d+)?)"+suffix, quote)]
         words = {"one":1,"two":2,"three":3,"four":4,"five":5,"six":6,"seven":7,"eight":8,"nine":9,"ten":10}
         literals += [n for word,n in words.items() if re.search(r"\b"+word+suffix, quote)]
-        if value == 0 and re.search(r"no (?:prior |work )?experience (?:is )?(?:required|necessary)|experience (?:is )?not required|經驗不拘|無需.*經驗|不需.*經驗", quote):
+        if value == 0 and (re.fullmatch(r"no\s+work\s+(?:experience|expe?)\.?", quote.strip()) or re.search(r"no (?:prior |work )?experience (?:is )?(?:required|necessary)|experience (?:is )?not required|經驗不拘|無需.*經驗|不需.*經驗", quote)):
             literals.append(0)
         if value not in literals:
             raise ValueError("Do not invent numeric experience from an unspecified requirement")

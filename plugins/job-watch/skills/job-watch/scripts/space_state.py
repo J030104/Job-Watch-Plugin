@@ -10,6 +10,8 @@ def plan(records,observation,market_scope=None,reclassify_market=False):
     numeric=observation.pop("metrics",None)
     baseline=observation.pop("metric_baseline",None)
     result=merge.plan(rows,observation,market_scope=market_scope,reclassify_market=reclassify_market)
+    if result["action"]=="create":
+        result["properties"]["追蹤進度"]="未檢視"
     previous=next((r["properties"] for r in records if r["page_id"]==result.get("page_id")),{})
     if numeric:
         patch,gaps,following=metrics.enrich(numeric,observation["url"],previous,

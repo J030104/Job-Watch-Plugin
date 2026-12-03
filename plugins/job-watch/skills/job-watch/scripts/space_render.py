@@ -2,6 +2,8 @@
 import html
 import json
 import re
+import string
+import preferences
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -56,13 +58,28 @@ def table(headers,rows):
     lines+=["| "+" | ".join(row)+" |" for row in rows]
     return "\n".join(lines)
 
+def compact_step(value,limit=48):
+    """Short projection text; the canonical record and detail keep full wording."""
+    text=re.sub(r"\s+"," ",str(value if value is not None else "")).strip()
+    return text if len(text)<=limit else text[:limit-1]+"…"
+
+def current_next_step(props):
+    """Current display guidance; never rewrite the saved AI recommendation."""
+    if props.get("職缺狀態")=="已關閉":
+        return "已確認下架；保留紀錄與個人筆記。"
+    if checked(props.get("已自行核對")) and not checked(props.get("符合我的條件")):
+        return "已依人工判斷排除；保留紀錄，待本人變更決定再評估。"
+    if effective(props)=="不符合":
+        return "保留排除紀錄；僅在條件或來源證據變更時再評估。"
+    return props.get("建議下一步","")
+
 def listing(records):
     rows=[]
     for r in records:
         p=r["properties"]
         rows.append([cell(p.get("國別")),link(p["職缺"],r["page_url"]),cell(p.get("公司")),
                      link("原始職缺",p["職缺連結"]) if usable_url(p.get("職缺連結")) else "來源待核對",cell(p.get("符合度","")),effective(p),
-                     cell(p.get("建議下一步",""))])
+                     cell(compact_step(current_next_step(p)))])
     return table(["國家","職位","公司","來源連結","符合度","目前分類","下一步"],rows) if rows else "目前沒有此分類的職缺。"
 
 def table_layout_operations(page_snapshot):
@@ -79,6 +96,8 @@ def table_layout_operations(page_snapshot):
             continue
         headers=[v.strip() for v in text.splitlines()[0].strip()[1:-1].split("|")]
         sizes=[widths.get(v,120) for v in headers]
+        if headers==["國家","職位","公司","來源連結","符合度","目前分類","下一步"]:
+            sizes=[56,152,112,88,72,88,116]
         if len(headers)==2:
             sizes=[130,560]
         desired={"layout":"normal","tableWidths":[sizes]}
@@ -95,6 +114,53 @@ def sorted_records(records):
 def queue_listing(records):
     """Fresh classification/all-job queues show newest discoveries first."""
     return listing(sorted_records(records))
+
+def validate_child_blocks(name,blocks):
+    """Reject duplicate native titles in newly authored child projections."""
+    if name not in BLUEPRINT["children"] or not isinstance(blocks,list) or not all(isinstance(b,str) for b in blocks):
+        raise ValueError("Use a blueprint child name and complete Markdown blocks")
+    for block in blocks:
+        fence=None
+        for line in block.splitlines():
+            stripped=line.strip()
+            marker=re.match(r"^("+re.escape(chr(96))+r"{3,}|~{3,})",stripped)
+            if marker:
+                token=marker[1]
+                if fence is None:
+                    fence=token
+                elif token[0]==fence[0] and len(token)>=len(fence):
+                    fence=None
+                continue
+            if fence is not None:
+                continue
+            heading=re.match(r"^#{1,6}\s+(.+)$",stripped)
+            if heading and re.sub(r"\s+#+\s*$","",heading[1]).strip()==name:
+                raise ValueError("The native child Page title must not be repeated as a body heading")
+    return blocks
+
+def child_page_blocks(name,records,root_url,observed_at,history_blocks=None):
+    """Canonical child body builder; the host owns the native Page title."""
+    root_link=link("返回Job Watch首頁",root_url)
+    cohort=[r for r in records if primary(r)]
+    if name in CATEGORIES:
+        blocks=[queue_listing([r for r in cohort if effective(r["properties"])==name])]
+    elif name=="最新找到":
+        blocks=[queue_listing(sorted_records(cohort)[:6])]
+    elif name=="最近下架":
+        closed=closed_recently(records,observed_at)
+        blocks=[listing(closed) if closed else "最近7天沒有已確認下架的職缺；讀取失敗不視為下架。"]
+    elif name=="全部職缺":
+        exploratory=[r for r in records if checked(r["properties"].get("納入名單")) and r["properties"].get("市場類別")=="探索"]
+        blocks=["# 主要市場",queue_listing(cohort),"# 探索市場",queue_listing(exploratory)]
+    elif name=="我的追蹤":
+        blocks=["請在首頁唯一的我的追蹤表格修改狀態、核對與筆記。"]
+    elif name=="偏好設定":
+        blocks=["首頁偏好設定同時保留表格設定及文字描述；請在同一來源編輯。"]
+    elif name=="執行紀錄":
+        blocks=list(history_blocks) if history_blocks is not None else ["尚無已完成的執行紀錄。"]
+    else:
+        raise ValueError("Use an exact blueprint child name")
+    return validate_child_blocks(name,[root_link]+blocks)
 
 def summary(records):
     if len({r["page_url"] for r in records})!=len(records):
@@ -134,6 +200,12 @@ def note_cell(value,markup=None):
         return ""
     return '<pre><code class="language-text">'+html.escape(str(value)).replace("|","&#124;").replace("\n","&#10;").replace("\r","&#13;")+'</code></pre>'
 
+def native_note_text(value):
+    """Decode Markdown punctuation escapes separately from HTML entities."""
+    pieces=re.split(r"\\(["+re.escape(string.punctuation)+"])",value)
+    return "".join(html.unescape(part) if index%2==0 else part
+                   for index,part in enumerate(pieces))
+
 def read_note(value):
     matched=re.fullmatch(r'<pre><code(?: class="language-text")?>([\s\S]*)</code></pre>',value)
     if matched:
@@ -146,12 +218,12 @@ def read_note(value):
             raise ValueError("Unsupported rich note structure; preserve it for reconciliation")
         if any("<" in part or "![" in part for part in parts):
             raise ValueError("Retain supported text paragraphs, not active note markup")
-        return "\n".join(html.unescape(part) for part in parts)
+        return "\n".join(native_note_text(part) for part in parts)
     if "![" in value:
         raise ValueError("Embedded media is not a plain note")
     if "<" in value:
         raise ValueError("Unsupported rich note structure; preserve it for reconciliation")
-    return value
+    return native_note_text(value)
 
 def tracking(records):
     groups={True:[],False:[]}
@@ -205,16 +277,23 @@ def preserve_tracking(records,manual):
         result.append(following)
     return result
 
-def root_blocks(records,pages,observed_at):
+def root_blocks(records,pages,observed_at,preference_properties):
+    """Fresh root owns tracking and both preference modes; children only link here."""
+    reconciled=preferences.reconcile(preference_properties,[])
     counts=summary(records); ordered=sorted_records([r for r in records if primary(r)])
     closed=closed_recently(records,observed_at)
-    blocks=["私人求職工作台。資格、待核對項目與排除理由分開保存；未送出任何申請。自動排程未啟用。",
+    tracking_blocks=tracking(records).split("\n\n")
+    tracking_blocks[0]="# 我的追蹤"
+    tracking_blocks=["## 保留排除紀錄" if b=="# 其他紀錄" else b for b in tracking_blocks]
+    settings=table(["設定","值"],[[cell(field),cell(reconciled["structured"].get(field,""))]
+                                for field in preferences.FIELDS])
+    blocks=tracking_blocks+[
             "# 職缺總覽",
             table(["符合條件","待核對","不符合","合計"],[[str(counts[c]) for c in CATEGORIES]+[str(sum(counts.values()))]]),
             "資料時間："+cell(observed_at)+"。修改追蹤或條件後，執行 Job Watch 更新分類、清單與圖表。",
             "# 最新找到",listing(ordered[:6]),"# 最近下架",
             listing(closed) if closed else "最近 7 天沒有已確認下架的職缺；讀取失敗不視為下架。",
-            "# 偏好設定",link("表格設定與文字描述",pages["偏好設定"]["url"]),"# 職缺清單"]
+            "# 偏好設定","## 表格設定",settings,"## 文字描述",reconciled["original_prose"],"# 職缺清單"]
     return blocks+[link(n,pages[n]["url"]) for n in BLUEPRINT["navigation"]]
 
 

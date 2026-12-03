@@ -1,9 +1,21 @@
 """Resumable ChatGPT Space setup; only connected host tools perform writes."""
+import hashlib
 import json
 import re
 import sys
 from pathlib import Path
 BLUEPRINT=json.loads((Path(__file__).resolve().parents[1]/"references/space.json").read_text())
+
+def job_creation_key(root_page_id,canonical_identity):
+    """One stable key per Space and canonical job identity, not per batch."""
+    for value in (root_page_id,canonical_identity):
+        if not isinstance(value,str) or not value or value!=value.strip() or len(value)>4096 or any(ord(c)<32 for c in value):
+            raise ValueError("Retain the real root Page ID and canonical job identity")
+    if "://" in root_page_id or root_page_id.startswith("page_space_"):
+        raise ValueError("Use root_page_id, not a Space ID or URL")
+    payload=json.dumps([root_page_id,canonical_identity],ensure_ascii=False,separators=(",",":"))
+    return "job-watch.job."+hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
 
 def build_calls(state):
     if state.get("fresh_build") is not True:

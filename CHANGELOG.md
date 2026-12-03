@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.4
+
+- Preserve exact native paragraph/code note markup through refresh and classification moves, keeping notes wrapped without changing their text.
+- Keep rendering metadata outside logical fields; reject stale/active markup and preserve repeated literal backslashes.
+
 ## 0.3.3
 
 - Fit all native Space tables inside the observed reading column, including editable notes and next steps.

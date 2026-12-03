@@ -118,7 +118,14 @@ def closed_recently(records,observed_at):
             result.append(r)
     return sorted(result,key=lambda r:r["properties"]["date:下架確認:start"],reverse=True)
 
-def note_cell(value):
+def note_cell(value,markup=None):
+    value="" if value is None else str(value)
+    if markup is not None:
+        if not isinstance(markup,str) or "\n" in markup or "\r" in markup:
+            raise ValueError("Retain one canonical native note cell")
+        if read_note(markup.replace("\\|","|"))!=value:
+            raise ValueError("Note text and rendering metadata differ; reread tracking")
+        return markup
     if not value:
         return ""
     return '<pre><code class="language-text">'+html.escape(str(value)).replace("|","&#124;").replace("\n","&#10;").replace("\r","&#13;")+'</code></pre>'
@@ -126,12 +133,18 @@ def note_cell(value):
 def read_note(value):
     matched=re.fullmatch(r'<pre><code(?: class="language-text")?>([\s\S]*)</code></pre>',value)
     if matched:
+        if "<" in matched[1]:
+            raise ValueError("Only escaped text is supported inside a code note")
         return html.unescape(matched[1])
     if value.startswith("<p>"):
         parts=re.findall(r"<p>([\s\S]*?)</p>",value)
         if "".join("<p>"+part+"</p>" for part in parts)!=value:
             raise ValueError("Unsupported rich note structure; preserve it for reconciliation")
+        if any("<" in part or "![" in part for part in parts):
+            raise ValueError("Retain supported text paragraphs, not active note markup")
         return "\n".join(html.unescape(part) for part in parts)
+    if "![" in value:
+        raise ValueError("Embedded media is not a plain note")
     if "<" in value:
         raise ValueError("Unsupported rich note structure; preserve it for reconciliation")
     return value
@@ -146,7 +159,7 @@ def tracking(records):
         job_link=link(p["職缺"],r["page_url"])+" · "+source
         groups[effective(p)!="不符合"].append([cell(p.get("國別")),job_link,
             cell(p.get("追蹤進度","未檢視")),"是" if checked(p.get("已自行核對")) else "否",
-            "是" if checked(p.get("符合我的條件")) else "否",note_cell(p.get("個人筆記",""))])
+            "是" if checked(p.get("符合我的條件")) else "否",note_cell(p.get("個人筆記",""),r.get("tracking_note_markup"))])
     return "# 目前追蹤\n\n"+table(BLUEPRINT["tracking_columns"],groups[True])+"\n\n# 其他紀錄\n\n"+table(BLUEPRINT["tracking_columns"],groups[False])
 
 def read_tracking(markdown,records):
@@ -157,7 +170,8 @@ def read_tracking(markdown,records):
         columns=re.split(r"(?<!\\)\|",line.strip()[1:-1])
         if len(columns)!=6:
             raise ValueError("Read the full six-column canonical tracking table")
-        columns=[v.strip().replace("\\|","|").replace("\\\\","\\") for v in columns]
+        raw_note=columns[5].strip()
+        columns=[v.strip().replace("\\|","|").replace("\\\\","\\") for v in columns[:5]]
         match=re.search(r"\]\((https://[^)]+)\)",columns[1])
         if not match or match[1] not in known or match[1] in found:
             raise ValueError("Unknown or duplicate job identity; preserve the table")
@@ -165,19 +179,26 @@ def read_tracking(markdown,records):
             raise ValueError("Unknown manual tracking stage")
         checked(columns[3]); checked(columns[4])
         found[match[1]]={"追蹤進度":columns[2],"已自行核對":columns[3],
-                        "符合我的條件":columns[4],"個人筆記":read_note(columns[5])}
+                        "符合我的條件":columns[4],"個人筆記":read_note(raw_note.replace("\\|","|")),
+                        "_note_cell_markup":raw_note}
     expected={url for url,r in known.items() if checked(r["properties"].get("納入名單"))}
     if set(found)!=expected:
         raise ValueError("Incomplete tracking inventory; do not overwrite manual fields")
     return found
 
 def preserve_tracking(records,manual):
-    result=[]; allowed={"追蹤進度","已自行核對","符合我的條件","個人筆記"}
+    result=[]; allowed={"追蹤進度","已自行核對","符合我的條件","個人筆記","_note_cell_markup"}
     for r in records:
-        changes=manual.get(r["page_url"],{})
+        changes=dict(manual.get(r["page_url"],{}))
         if set(changes)-allowed:
             raise ValueError("Only canonical manual fields may be overlaid")
-        result.append({**r,"properties":{**r["properties"],**changes}})
+        markup=changes.pop("_note_cell_markup",r.get("tracking_note_markup"))
+        properties={**r["properties"],**changes}
+        following={**r,"properties":properties}
+        if markup is not None:
+            note_cell(properties.get("個人筆記",""),markup)
+            following["tracking_note_markup"]=markup
+        result.append(following)
     return result
 
 def root_blocks(records,pages,observed_at):

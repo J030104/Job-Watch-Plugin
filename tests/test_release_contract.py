@@ -223,6 +223,54 @@ class SpaceContractTest(unittest.TestCase):
         r["properties"]["職缺狀態"]="開放"
         self.assertEqual(space_render.effective(r["properties"]),"符合條件")
 
+
+    def test_rich_note_layout_survives_refresh_json_and_classification_move(self):
+        cases=[("<p>first</p><p>second</p>","first\nsecond"),
+               ("<p>a</p><p></p><p>b</p><p></p>","a\n\nb\n"),
+               (r"<p>C:\tools\new\\cache</p>",r"C:\tools\new\\cache"),
+               (r"<p>escaped \| entity &#124; literal &amp;#124;</p>","escaped | entity | literal &#124;"),
+               ("<p>&lt;tag&gt;</p>","<tag>")]
+        for markup,expected in cases:
+            records=[self.record(1)]
+            text=space_render.tracking(records).replace("| 否 | 否 |  |","| 否 | 否 | "+markup+" |",1)
+            manual=space_render.read_tracking(text,records)
+            self.assertEqual(manual[records[0]["page_url"]]["個人筆記"],expected)
+            following=space_render.preserve_tracking(records,manual)
+            following=json.loads(json.dumps(following))
+            following[0]["properties"]["條件評估"]="不符合"
+            self.assertNotIn("_note_cell_markup",following[0]["properties"])
+            self.assertNotIn("tracking_note_markup",following[0]["properties"])
+            final=space_render.tracking(following)
+            self.assertIn(markup,final.split("# 其他紀錄")[1])
+            again=space_render.preserve_tracking(following,space_render.read_tracking(final,following))
+            self.assertEqual(again[0]["properties"]["個人筆記"],expected)
+            self.assertEqual(again[0]["tracking_note_markup"],markup)
+
+    def test_code_note_repeated_backslashes_survive_complete_pipeline(self):
+        for value in [r"C:\tools\\cache",r"literal \\n and \n","actual\nnew line | <tag>"]:
+            records=[self.record(1,個人筆記=value)]
+            markup=space_render.note_cell(value)
+            for _ in range(2):
+                records=space_render.preserve_tracking(records,space_render.read_tracking(space_render.tracking(records),records))
+                self.assertEqual(records[0]["properties"]["個人筆記"],value)
+                self.assertEqual(records[0]["tracking_note_markup"],markup)
+
+    def test_note_rendering_metadata_rejects_stale_or_active_markup(self):
+        for markup in ['<p><img src="https://example.test/x"></p>','<pre><code><script>x</script></code></pre>',
+                       '<p>![image](https://example.test/x)</p>','<p>x</p>extra']:
+            with self.assertRaises(ValueError):space_render.read_note(markup)
+        for count in range(5):
+            image="\\"*count+"![image](https://example.test/pixel)"
+            for markup in [image,"<p>"+image+"</p>"]:
+                with self.assertRaises(ValueError):space_render.read_note(markup)
+            code=space_render.note_cell(image)
+            self.assertEqual(space_render.read_note(code),image)
+        record=self.record(1,個人筆記="current")
+        record["tracking_note_markup"]="<p>stale</p>"
+        with self.assertRaises(ValueError):space_render.tracking([record])
+        with self.assertRaises(ValueError):
+            space_render.preserve_tracking([self.record(1)],{record["page_url"]:{"個人筆記":"current","_note_cell_markup":"<p>stale</p>"}})
+
     def test_tracking_roundtrip_preserves_manual_inputs_and_dates(self):
         records=[self.record(1),self.record(2,條件評估="不符合",個人筆記="keep | pipe\nsecond line",追蹤進度="已收藏")]
         text=space_render.tracking(records)

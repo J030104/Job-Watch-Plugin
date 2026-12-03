@@ -1,4 +1,4 @@
-# Job Watch 0.3.3
+# Job Watch 0.3.4
 
 This is the standalone plugin directory. Keep `plugin.json`, `.codex-plugin/plugin.json` and `skills/` together. A portable plugin host discovers the skill under `skills/job-watch/SKILL.md`.
 

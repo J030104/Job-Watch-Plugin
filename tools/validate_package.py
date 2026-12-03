@@ -27,7 +27,7 @@ def check():
     overlay = json.loads((PLUGIN / ".codex-plugin/plugin.json").read_text())
     assert root["$schema"] == "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
     assert root["name"] == overlay["name"] == "job-watch"
-    assert root["version"] == overlay["version"] == "0.3.3"
+    assert root["version"] == overlay["version"] == "0.3.4"
     assert root["repository"] == overlay["repository"] == "https://github.com/J030104/Job-Watch-Plugin"
     meta = root["extensions"]["com.openai"]
     assert meta["interface"] == overlay["interface"]

@@ -6,8 +6,6 @@ This repository is an independent GitHub plugin marketplace. It is not an offici
 
 ## Install
 
-GitHub publication is currently pending: the available integration could not create this new repository. The GitHub commands below are the intended installation route after publication, not a verified public link yet. A complete local marketplace archive can be installed now as described below.
-
 Use a Codex client that supports plugin marketplaces. In the CLI:
 
 ```sh
@@ -20,9 +18,9 @@ The marketplace name is `job-watch-plugins`; the plugin is `job-watch`. Start a 
 
 > Use $job-watch to build a new private job-search dashboard. Ask about any missing requirements that materially affect matching, then research a bounded first set of real employer postings.
 
-For a pinned release, replace `--ref main` with `--ref v0.2.1` after that tag exists. To refresh a tracked source, run `codex plugin marketplace upgrade job-watch-plugins`, reinstall/update the plugin using your client's supported flow, then start a new conversation.
+For a pinned release, replace `--ref main` with `--ref v0.2.1`. To refresh a tracked source, run `codex plugin marketplace upgrade job-watch-plugins`, reinstall/update the plugin using your client's supported flow, then start a new conversation.
 
-For the complete local marketplace archive, extract `Job-Watch-Plugin-0.2.1.zip`, open its `Job-Watch-Plugin` directory, and run:
+Download archives from [release v0.2.1](https://github.com/J030104/Job-Watch-Plugin/releases/tag/v0.2.1). For the complete local marketplace archive, extract `Job-Watch-Plugin-0.2.1.zip`, open its `Job-Watch-Plugin` directory, and run:
 
 ```sh
 codex plugin marketplace add .

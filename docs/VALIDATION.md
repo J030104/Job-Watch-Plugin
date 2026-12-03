@@ -4,7 +4,7 @@ Version: 0.3.4. Local checks on macOS, 2026-12-03.
 
 ## Offline checks
 
-- 52 standard-library tests pass, covering qualification, direct source gates, rechecks, scope separation, typed numerical criteria, metric ownership, manual field preservation, Notion layout planning, and the new Space setup/render/refresh adapters.
+- 53 standard-library tests pass, covering qualification, direct source gates, rechecks, scope separation, typed numerical criteria, metric ownership, manual field preservation, Notion layout planning, and the new Space setup/render/refresh adapters.
 - Package structure and privacy scanner passes all distributable text files. Both manifests agree on 0.3.0 and the package contains no account bindings or private test data.
 - Fixtures use fictional profiles and reserved test posting URLs.
 

@@ -45,3 +45,5 @@ Read back every new Page, saved job record, queue and manual tracking source. Co
 Return the actual new Space/root and run links, scoped counts, evidence time, source gaps, native capability differences and any unverified criterion. Do not enable schedules, share/publish the Space, apply to roles, contact employers, or alter any existing Notion content.
 
 Native manual note-cell formatting is owned by the user. read_tracking retains its exact canonical cell markup; preserve_tracking keeps it as row-level tracking_note_markup, outside logical job properties. Re-read it from the current native table on every refresh, preserve paragraph wrapping and literal backslashes, and reject stale/unsupported markup before writing. Never regenerate an unchanged paragraph note as a code block just to rebuild tracking groups.
+
+Fresh qualified/pending/excluded/all-job tables use queue_listing(records) so actual first-discovered times sort newest first, matching the dashboard queues. Do not accidentally reuse inventory insertion order. Recent closures retain closed_recently order (confirmed closure date), and explicit user-custom ordering is preserved when requested.

@@ -92,6 +92,10 @@ def table_layout_operations(page_snapshot):
 def sorted_records(records):
     return sorted(records,key=lambda r:r["properties"].get("date:首次發現:start",""),reverse=True)
 
+def queue_listing(records):
+    """Fresh classification/all-job queues show newest discoveries first."""
+    return listing(sorted_records(records))
+
 def summary(records):
     if len({r["page_url"] for r in records})!=len(records):
         raise ValueError("Duplicate canonical job Pages")

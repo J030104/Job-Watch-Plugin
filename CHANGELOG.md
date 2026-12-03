@@ -3,7 +3,7 @@
 ## 0.3.4
 
 - Preserve exact native paragraph/code note markup through refresh and classification moves, keeping notes wrapped without changing their text.
-- Keep rendering metadata outside logical fields; reject stale/active markup and preserve repeated literal backslashes.
+- Keep rendering metadata outside logical fields; reject stale/active markup and preserve repeated literal backslashes.\n- Use actual newest-first discovery order in classification/all-job queues, preserving closure-date ordering separately.
 
 ## 0.3.3
 

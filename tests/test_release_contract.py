@@ -271,6 +271,14 @@ class SpaceContractTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             space_render.preserve_tracking([self.record(1)],{record["page_url"]:{"個人筆記":"current","_note_cell_markup":"<p>stale</p>"}})
 
+    def test_classification_queue_uses_actual_newest_discovery_order(self):
+        older=self.record(1)
+        newer=self.record(2,**{"date:首次發現:start":"2026-02-01T00:00:00Z"})
+        records=[older,newer]
+        output=space_render.queue_listing(records)
+        self.assertLess(output.index("Role 2"),output.index("Role 1"))
+        self.assertEqual([r["page_id"] for r in records],["fixture-1","fixture-2"])
+
     def test_tracking_roundtrip_preserves_manual_inputs_and_dates(self):
         records=[self.record(1),self.record(2,條件評估="不符合",個人筆記="keep | pipe\nsecond line",追蹤進度="已收藏")]
         text=space_render.tracking(records)

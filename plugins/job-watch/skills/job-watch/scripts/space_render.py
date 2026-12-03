@@ -25,10 +25,15 @@ def usable_url(value):
 def effective(props):
     if props.get("職缺狀態")=="已關閉":
         return "不符合"
+    reviewed=checked(props.get("已自行核對"))
+    if reviewed and not checked(props.get("符合我的條件")):
+        return "不符合"
+    if not reviewed and props.get("條件評估")=="不符合":
+        return "不符合"
     if props.get("職缺狀態")!="開放" or not usable_url(props.get("職缺連結")):
         return "待核對"
-    if checked(props.get("已自行核對")):
-        return "符合條件" if checked(props.get("符合我的條件")) else "不符合"
+    if reviewed:
+        return "符合條件"
     value=props.get("條件評估")
     if value not in CATEGORIES:
         raise ValueError("Resolve the source-backed classification")
@@ -62,9 +67,11 @@ def listing(records):
 
 def table_layout_operations(page_snapshot):
     """Guard native table widths using the exact current Page snapshot."""
-    widths={"設定":140,"值":600,"國家":64,"職位":200,"公司":110,
-            "來源連結":100,"符合度":64,"目前分類":100,"下一步":160,
-            "追蹤進度":100,"追蹤狀態":100,"項目":140,"來源事實／核對事項":600,"已自行核對":100,"符合我的條件":110,"個人筆記":280}
+    widths={"設定":130,"值":560,"國家":56,"職位":172,"公司":88,
+            "來源連結":88,"符合度":72,"目前分類":88,"下一步":120,
+            "追蹤進度":80,"追蹤狀態":80,"已自行核對":88,"符合我的條件":112,"個人筆記":176,
+            "項目":130,"來源事實／核對事項":560,"市場範圍":200,
+            "範圍":88,"已保存":72,"本次來源覆蓋":468}
     operations=[]
     for block in page_snapshot["content"]["blocks"]:
         text=block["markdown"]
@@ -73,7 +80,7 @@ def table_layout_operations(page_snapshot):
         headers=[v.strip() for v in text.splitlines()[0].strip()[1:-1].split("|")]
         sizes=[widths.get(v,120) for v in headers]
         if len(headers)==2:
-            sizes=[140,600]
+            sizes=[130,560]
         desired={"layout":"normal","tableWidths":[sizes]}
         if all(block.get("metadata",{}).get(k)==v for k,v in desired.items()):
             continue

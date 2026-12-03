@@ -18,16 +18,16 @@ The marketplace name is `job-watch-plugins`; the plugin is `job-watch`. Start a 
 
 > Use $job-watch to build a new private job-search dashboard. Ask about any missing requirements that materially affect matching, then research a bounded first set of real employer postings.
 
-For a pinned release, replace `--ref main` with `--ref v0.3.2`. To refresh a tracked source, run `codex plugin marketplace upgrade job-watch-plugins`, reinstall/update the plugin using your client's supported flow, then start a new conversation.
+For a pinned release, replace `--ref main` with `--ref v0.3.3`. To refresh a tracked source, run `codex plugin marketplace upgrade job-watch-plugins`, reinstall/update the plugin using your client's supported flow, then start a new conversation.
 
-Download archives from [release v0.3.2](https://github.com/J030104/Job-Watch-Plugin/releases/tag/v0.3.2). For the complete local marketplace archive, extract `Job-Watch-Plugin-0.3.2.zip`, open its `Job-Watch-Plugin` directory, and run:
+Download archives from [release v0.3.3](https://github.com/J030104/Job-Watch-Plugin/releases/tag/v0.3.3). For the complete local marketplace archive, extract `Job-Watch-Plugin-0.3.3.zip`, open its `Job-Watch-Plugin` directory, and run:
 
 ```sh
 codex plugin marketplace add .
 codex plugin add job-watch@job-watch-plugins
 ```
 
-The smaller `job-watch-0.3.2.zip` contains just the standalone plugin directory for an existing local marketplace. Keep its manifests and `skills/` together; point that marketplace's catalog at the unpacked `job-watch` directory.
+The smaller `job-watch-0.3.3.zip` contains just the standalone plugin directory for an existing local marketplace. Keep its manifests and `skills/` together; point that marketplace's catalog at the unpacked `job-watch` directory.
 
 ## ChatGPT Space
 

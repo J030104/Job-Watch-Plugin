@@ -190,7 +190,7 @@ class SpaceContractTest(unittest.TestCase):
         page={"content":{"blocks":[b]}}
         ops=space_render.table_layout_operations(page)
         self.assertEqual(ops,[{"op":"set_block_metadata","block_id":"table-fixture","expected_hash":"observed-hash",
-                             "metadata":{"layout":"normal","tableWidths":[[140,600]]}}])
+                             "metadata":{"layout":"normal","tableWidths":[[130,560]]}}])
         self.assertNotIn("other",ops[0]["metadata"])
         b["metadata"].update(ops[0]["metadata"])
         self.assertEqual(space_render.table_layout_operations(page),[])
@@ -202,6 +202,26 @@ class SpaceContractTest(unittest.TestCase):
         self.assertEqual(set(space_render.read_tracking(text,records)),{records[0]["page_url"]})
         records[0]["properties"]["職缺連結"]=""
         self.assertIn("來源待核對",space_render.tracking(records))
+
+    def test_native_tables_fit_the_observed_reading_column(self):
+        r=self.record(1)
+        texts=[space_render.listing([r]),"| 設定 | 值 |\n| --- | --- |\n| rule | long |",
+               "| 項目 | 來源事實／核對事項 |\n| --- | --- |\n| fact | long |"]
+        texts += [t for t in space_render.tracking([r]).split("\n\n") if t.startswith("|")]
+        for i,text in enumerate(texts):
+            page={"content":{"blocks":[{"id":str(i),"hash":"observed","markdown":text}]}}
+            op,=space_render.table_layout_operations(page)
+            self.assertLessEqual(sum(op["metadata"]["tableWidths"][0]),700)
+
+    def test_failed_source_check_never_revokes_negative_decisions(self):
+        r=self.record(1,職缺狀態="待查證",條件評估="不符合")
+        self.assertEqual(space_render.effective(r["properties"]),"不符合")
+        r=self.record(2,職缺狀態="待查證",已自行核對="是",符合我的條件="否")
+        self.assertEqual(space_render.effective(r["properties"]),"不符合")
+        r["properties"]["符合我的條件"]="是"
+        self.assertEqual(space_render.effective(r["properties"]),"待核對")
+        r["properties"]["職缺狀態"]="開放"
+        self.assertEqual(space_render.effective(r["properties"]),"符合條件")
 
     def test_tracking_roundtrip_preserves_manual_inputs_and_dates(self):
         records=[self.record(1),self.record(2,條件評估="不符合",個人筆記="keep | pipe\nsecond line",追蹤進度="已收藏")]

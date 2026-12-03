@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.3
+
+- Fit all native Space tables inside the observed reading column, including editable notes and next steps.
+- Preserve manual rejections and evidence-backed negative assessments after source-access failures; unknown vacancy continues to block positive qualification.
+- Keep queues, tracking groups, counts and charts consistent while retaining manual inputs.
+
 ## 0.3.2
 
 - Keep direct employer/ATS links in the canonical tracking table during refresh; pending legacy sources retain an explicit warning.
